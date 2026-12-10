@@ -8,13 +8,15 @@ import {
   CheckCircle2, 
   ShieldCheck,
   KeyRound,
-  Smartphone
+  Smartphone,
+  UserPlus
 } from 'lucide-react';
 import { UserAccount } from '../types';
-import { INITIAL_USERS } from '../data/usersData';
 import MippciLogo from './MippciLogo';
 import { PasswordRecoveryModal } from './PasswordRecoveryModal';
 import { FormalizationModal } from './FormalizationModal';
+import { PreloadedFormalizationModal } from './PreloadedFormalizationModal';
+import { RegistrationRequestModal } from './RegistrationRequestModal';
 
 interface LoginModuleProps {
   onLogin: (user: UserAccount) => void;
@@ -35,6 +37,9 @@ export const LoginModule: React.FC<LoginModuleProps> = ({
   // Estados de modales soberanos
   const [isRecoveryOpen, setIsRecoveryOpen] = useState(false);
   const [isFormalizationOpen, setIsFormalizationOpen] = useState(false);
+  const [isPreloadedOpen, setIsPreloadedOpen] = useState(false);
+  const [isRegistrationOpen, setIsRegistrationOpen] = useState(false);
+  const [requiresIdentityData, setRequiresIdentityData] = useState(false);
   const [pendingUserToFormalize, setPendingUserToFormalize] = useState<UserAccount | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -53,83 +58,53 @@ export const LoginModule: React.FC<LoginModuleProps> = ({
     // Obtener huella de dispositivo local
     const boundDeviceId = localStorage.getItem('sgdo_bound_device_id') || undefined;
 
-    // Intento de autenticación segura vía Backend API con tokens criptográficos
+    // Autenticación exclusivamente server-side. No existe fallback offline.
     try {
       const response = await fetch('/api/v1/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          identifier: term, 
+        body: JSON.stringify({
+          identifier: term,
           password: password.trim(),
           boundDeviceId
         })
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
-      if (response.ok && data.success && data.user) {
-        if (data.token) {
-          localStorage.setItem('sgdo_auth_token', data.token);
-        }
-
-        // Si el funcionario requiere formalización inicial multi-dispositivo
-        if (data.requiresFormalization || data.user.estatusEnrolamiento === 'PRECARGADO') {
-          setIsLoading(false);
-          setPendingUserToFormalize(data.user);
-          setIsFormalizationOpen(true);
-          return;
-        }
-
+      if (!response.ok || !data.success || !data.user) {
         setIsLoading(false);
-        setSuccessMsg(`Sesión autorizada: ${data.user.nombre} ${data.user.apellido} (${data.user.enteAdscrito})`);
-        setTimeout(() => {
-          onLogin(data.user);
-        }, 200);
-        return;
-      } else if (response.status === 401) {
-        setIsLoading(false);
-        setErrorMsg(data.error || 'Credenciales inválidas. Verifique sus datos.');
+        setErrorMsg(data.error || data.message || 'No fue posible iniciar sesión.');
         return;
       }
-    } catch {
-      // Fallback soberano Local-First (Offline): resolución cliente si el servidor está inaccesible
-      console.warn('[LoginModule] Red no disponible, ejecutando verificación local de contingencia (Offline-First)');
-    }
 
-    // Verificación local (Contingencia / Desconexión de Red)
-    const cleanDigits = term.replace(/\D/g, '');
-    const cleanAlnum = term.replace(/[^a-z0-9]/g, '');
+      if (!data.token) {
+        setIsLoading(false);
+        setErrorMsg('El servidor no emitió una sesión válida. Intente nuevamente.');
+        return;
+      }
 
-    const foundUser = INITIAL_USERS.find(u => {
-      const uDigits = u.cedula.replace(/\D/g, '');
-      const uAlnum = u.cedula.toLowerCase().replace(/[^a-z0-9]/g, '');
+      // La sesión se establece mediante cookie HttpOnly emitida por el servidor.
 
-      if (cleanDigits && uDigits === cleanDigits) return true;
-      if (cleanAlnum && uAlnum === cleanAlnum) return true;
-      if (u.cedula.toLowerCase() === term) return true;
-      if (u.cedula.toLowerCase() === `v-${term}`) return true;
-      if (u.email.toLowerCase() === term) return true;
-      if (u.id.toLowerCase() === term) return true;
-      if (u.enteAdscrito.toLowerCase() === term) return true;
-      if (`${u.nombre} ${u.apellido}`.toLowerCase().includes(term)) return true;
-      if (term === 'admin' && u.raciRole === 'AUDITOR_CONTRALOR') return true;
-      if (term === 'ministro' && u.raciRole === 'MAXIMA_AUTORIDAD') return true;
-      return false;
-    });
+      // Si el funcionario requiere formalización inicial multi-dispositivo
+      if (data.requiresFormalization || data.user.estatusEnrolamiento === 'PRECARGADO') {
+        setIsLoading(false);
+        setPendingUserToFormalize(data.user);
+        setIsFormalizationOpen(true);
+        return;
+      }
 
-    if (!foundUser) {
       setIsLoading(false);
-      setErrorMsg('Cédula o usuario no encontrado en el directorio institucional.');
-      return;
-    }
-
-    setTimeout(() => {
-      setIsLoading(false);
-      setSuccessMsg(`Sesión autorizada (Local): ${foundUser.nombre} ${foundUser.apellido} (${foundUser.enteAdscrito})`);
+      setSuccessMsg(`Sesión autorizada: ${data.user.nombre} ${data.user.apellido} (${data.user.enteAdscrito})`);
       setTimeout(() => {
-        onLogin(foundUser);
+        onLogin(data.user);
       }, 200);
-    }, 250);
+    } catch {
+      setIsLoading(false);
+      setErrorMsg(
+        'No se pudo contactar al servidor institucional. Por seguridad, el acceso sin conexión está deshabilitado.'
+      );
+    }
   };
 
   return (
@@ -184,29 +159,33 @@ export const LoginModule: React.FC<LoginModuleProps> = ({
           {/* Login Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label htmlFor="login-identifier" className="block text-xs font-semibold text-slate-300 mb-1">
                 Cédula de Identidad o Usuario
               </label>
               <input
+                id="login-identifier"
                 type="text"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="Ej: V-14829301"
+                placeholder="Ej: V-90000004"
+                autoComplete="username"
                 className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm font-medium text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-all font-mono"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label htmlFor="login-password" className="block text-xs font-semibold text-slate-300 mb-1">
                 Contraseña
               </label>
               <div className="relative">
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
+                  autoComplete="current-password"
                   className="w-full pl-3.5 pr-10 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm font-medium text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-all font-mono"
                   required
                 />
@@ -251,6 +230,24 @@ export const LoginModule: React.FC<LoginModuleProps> = ({
             </button>
           </form>
 
+          <button
+            type="button"
+            onClick={() => setIsPreloadedOpen(true)}
+            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-blue-500/60 text-slate-200 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+          >
+            <ShieldCheck className="w-4 h-4 text-blue-400" />
+            <span>Mi cuenta está precargada: formalizar con invitación</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsRegistrationOpen(true)}
+            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-emerald-500/60 text-slate-200 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+          >
+            <UserPlus className="w-4 h-4 text-emerald-400" />
+            <span>Mi cuenta no está precargada: solicitar registro</span>
+          </button>
+
           <div className="p-3 bg-slate-900/80 rounded-xl border border-slate-800 text-[11px] text-slate-400 space-y-1">
             <div className="font-semibold text-slate-300 flex items-center space-x-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
@@ -279,9 +276,11 @@ export const LoginModule: React.FC<LoginModuleProps> = ({
         <FormalizationModal
           isOpen={isFormalizationOpen}
           user={pendingUserToFormalize}
+          requireIdentityData={requiresIdentityData}
           onCompleted={(formalizedUser, token) => {
             setIsFormalizationOpen(false);
             setPendingUserToFormalize(null);
+            setRequiresIdentityData(false);
             setSuccessMsg(`¡Formalización completada con éxito para ${formalizedUser.nombre} ${formalizedUser.apellido}!`);
             setTimeout(() => {
               onLogin(formalizedUser);
@@ -290,9 +289,28 @@ export const LoginModule: React.FC<LoginModuleProps> = ({
           onCancel={() => {
             setIsFormalizationOpen(false);
             setPendingUserToFormalize(null);
+            setRequiresIdentityData(false);
           }}
         />
       )}
+
+      {/* Modal de selección ente → nombre → código de invitación */}
+      <PreloadedFormalizationModal
+        isOpen={isPreloadedOpen}
+        onClose={() => setIsPreloadedOpen(false)}
+        onVerified={(user) => {
+          setIsPreloadedOpen(false);
+          setPendingUserToFormalize(user);
+          setRequiresIdentityData(true);
+          setIsFormalizationOpen(true);
+        }}
+      />
+
+      {/* Modal de solicitud de registro para cuentas no precargadas */}
+      <RegistrationRequestModal
+        isOpen={isRegistrationOpen}
+        onClose={() => setIsRegistrationOpen(false)}
+      />
 
       {/* Institutional Footer */}
       <footer className="w-full max-w-5xl mx-auto py-3 text-center text-xs text-slate-500 border-t border-slate-800/60">

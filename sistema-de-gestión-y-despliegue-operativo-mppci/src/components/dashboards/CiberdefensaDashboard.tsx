@@ -8,7 +8,6 @@ import {
   MessageSquareWarning, 
   CheckCircle2, 
   Share2, 
-  Sparkles, 
   RefreshCw, 
   Send,
   Eye,
@@ -45,12 +44,10 @@ import {
 
 interface CiberdefensaDashboardProps {
   currentRole: RACIRole;
-  onOpenCounterNarrative?: (alert: any) => void;
 }
 
 export const CiberdefensaDashboard: React.FC<CiberdefensaDashboardProps> = ({
-  currentRole,
-  onOpenCounterNarrative
+  currentRole
 }) => {
   const [data, setData] = useState<CiberdefensaDashboardData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -123,8 +120,8 @@ export const CiberdefensaDashboard: React.FC<CiberdefensaDashboardProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           amenazaId,
-          contranarrativa: contranarrativaText,
-          aprobadoPor: currentRole === 'MAXIMA_AUTORIDAD' ? 'Ministro(a) MPPCI' : 'Viceministro(a) Gestión Comunicacional'
+          contranarrativa: contranarrativaText
+          // El aprobador se deriva de la sesión verificada en el backend.
         })
       });
       const result = await res.json();
@@ -465,24 +462,6 @@ export const CiberdefensaDashboard: React.FC<CiberdefensaDashboardProps> = ({
               </p>
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                {onOpenCounterNarrative && (
-                  <button
-                    onClick={() => onOpenCounterNarrative({
-                      id: selectedAmenaza.id,
-                      titulo: selectedAmenaza.titulo,
-                      amenazaFraseViral: selectedAmenaza.titulo,
-                      impactoVistas: selectedAmenaza.impactoEstimadoVistas,
-                      tematica: selectedAmenaza.tematica,
-                      origen: selectedAmenaza.origenPlataforma,
-                      estado: 'ACTIVA' as any
-                    })}
-                    className="flex items-center space-x-1.5 px-3 py-1.5 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white rounded-lg text-xs font-bold transition-all cursor-pointer"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Generar Contranarrativa con IA</span>
-                  </button>
-                )}
-
                 {(currentRole === 'VICEMINISTRO' || currentRole === 'MAXIMA_AUTORIDAD') && (
                   <button
                     onClick={() => handleAprobarContranarrativa(selectedAmenaza.id, selectedAmenaza.contranarrativaActiva || 'Despliegue de contranarrativa institucional validada.')}

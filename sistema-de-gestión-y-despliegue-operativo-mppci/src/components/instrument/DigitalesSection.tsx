@@ -1,6 +1,7 @@
 import React from 'react';
-import { Globe, MousePointerClick, Users, FileCheck, Layers, Activity } from 'lucide-react';
+import { Globe, MousePointerClick, Users, FileCheck, Layers, Activity, Info } from 'lucide-react';
 import { DigitalRowPortales, DigitalRowTematico, DigitalRowSuscripciones, DigitalRowTramites } from '../../types';
+import { Eje1CodeFilter, isEje1CodeEnabled } from '../../utils/eje1ChecklistFilter';
 
 interface DigitalesSectionProps {
   portales: DigitalRowPortales[];
@@ -12,7 +13,21 @@ interface DigitalesSectionProps {
   onChangeSuscripciones: (index: number, field: keyof DigitalRowSuscripciones, value: any) => void;
   onChangeTramitesServicios: (index: number, field: keyof DigitalRowTramites, value: any) => void;
   readOnly?: boolean;
+  /** Códigos habilitados por el checklist del ente. `null` = sin filtro. */
+  allowedCodes?: Eje1CodeFilter;
 }
+
+/** Fila informativa para tablas sin indicadores activos en el checklist. */
+const EmptyChecklistRow: React.FC<{ colSpan: number }> = ({ colSpan }) => (
+  <tr>
+    <td colSpan={colSpan} className="py-6 px-3 text-center">
+      <div className="inline-flex items-center gap-2 text-xs font-medium text-slate-500">
+        <Info className="w-4 h-4 text-slate-400" />
+        <span>Ningún indicador de esta tabla está activo en el checklist de su ente.</span>
+      </div>
+    </td>
+  </tr>
+);
 
 export const DigitalesSection: React.FC<DigitalesSectionProps> = ({
   portales,
@@ -23,13 +38,42 @@ export const DigitalesSection: React.FC<DigitalesSectionProps> = ({
   onChangeContenidoTematico,
   onChangeSuscripciones,
   onChangeTramitesServicios,
-  readOnly = false
+  readOnly = false,
+  allowedCodes = null
 }) => {
   const totalArticulos = contenidoTematico.reduce((acc, curr) => acc + (curr.articulosPublicados || 0), 0);
   const totalVisitas = contenidoTematico.reduce((acc, curr) => acc + (curr.visitasGeneradas || 0), 0);
   const promedioTiempoMin = contenidoTematico.length > 0 
     ? (contenidoTematico.reduce((acc, curr) => acc + (curr.tiempoPromedioMin || 0), 0) / contenidoTematico.length).toFixed(1)
     : '0.0';
+
+  const portalesVisibles = portales
+    .map((row, idx) => ({ row, idx }))
+    .filter(({ row }) => isEje1CodeEnabled(allowedCodes, row.codigo));
+
+  const suscripcionesVisibles = suscripciones
+    .map((row, idx) => ({ row, idx }))
+    .filter(({ row }) => isEje1CodeEnabled(allowedCodes, row.codigo));
+
+  const tramitesVisibles = tramitesServicios
+    .map((row, idx) => ({ row, idx }))
+    .filter(({ row }) => isEje1CodeEnabled(allowedCodes, row.codigo));
+
+  const totalVisibles = portalesVisibles.length + suscripcionesVisibles.length + tramitesVisibles.length;
+
+  if (allowedCodes && totalVisibles === 0) {
+    return (
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 text-center">
+        <Info className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+        <p className="text-sm font-semibold text-slate-700">
+          Sin indicadores activos de Medios Digitales (WEB) en el checklist.
+        </p>
+        <p className="text-xs text-slate-500 mt-1">
+          Active los indicadores correspondientes en el Checklist del ente para capturarlos aquí.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -49,7 +93,9 @@ export const DigitalesSection: React.FC<DigitalesSectionProps> = ({
           </div>
         </div>
         <span className="text-xs bg-slate-800 px-3 py-1 rounded-full text-slate-300 font-mono">
-          Códigos WEB-001 al WEB-018
+          {allowedCodes
+            ? `${totalVisibles} indicador(es) activo(s) del checklist`
+            : 'Códigos WEB-001 al WEB-018'}
         </span>
       </div>
 
@@ -75,7 +121,8 @@ export const DigitalesSection: React.FC<DigitalesSectionProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {portales.map((row, idx) => (
+              {portalesVisibles.length === 0 && <EmptyChecklistRow colSpan={6} />}
+              {portalesVisibles.map(({ row, idx }) => (
                 <tr key={row.codigo} className="hover:bg-slate-50/80 transition-colors">
                   <td className="py-2.5 px-3 font-medium text-slate-900">{row.indicador}</td>
                   <td className="py-2.5 px-3 font-mono font-bold text-teal-700 bg-teal-50/50">{row.codigo}</td>
@@ -210,7 +257,8 @@ export const DigitalesSection: React.FC<DigitalesSectionProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {suscripciones.map((row, idx) => (
+              {suscripcionesVisibles.length === 0 && <EmptyChecklistRow colSpan={4} />}
+              {suscripcionesVisibles.map(({ row, idx }) => (
                 <tr key={row.codigo} className="hover:bg-slate-50/80 transition-colors">
                   <td className="py-2.5 px-3 font-medium text-slate-900">{row.indicador}</td>
                   <td className="py-2.5 px-3 font-mono font-bold text-teal-700 bg-teal-50/50">{row.codigo}</td>
@@ -260,7 +308,8 @@ export const DigitalesSection: React.FC<DigitalesSectionProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {tramitesServicios.map((row, idx) => (
+              {tramitesVisibles.length === 0 && <EmptyChecklistRow colSpan={4} />}
+              {tramitesVisibles.map(({ row, idx }) => (
                 <tr key={row.codigo} className="hover:bg-slate-50/80 transition-colors">
                   <td className="py-2.5 px-3 font-medium text-slate-900">{row.indicador}</td>
                   <td className="py-2.5 px-3 font-mono font-bold text-teal-700 bg-teal-50/50">{row.codigo}</td>

@@ -71,7 +71,38 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
   // State
   const [users, setUsers] = useState<UserAccount[]>(INITIAL_USERS);
   const [roles] = useState<RoleDefinition[]>(SYSTEM_ROLES_DATA);
-  const [activeTab, setActiveTab] = useState<'DIRECTORIO' | 'MATRIZ_ROLES' | 'COBERTURA_ENTES' | 'LOGS_SEGURIDAD'>('DIRECTORIO');
+  const [activeTab, setActiveTab] = useState<
+    'DIRECTORIO' | 'MATRIZ_ROLES' | 'COBERTURA_ENTES' | 'LOGS_SEGURIDAD' | 'SOLICITUDES'
+  >('DIRECTORIO');
+
+  interface RegistrationRequestRow {
+    id: string;
+    ente_adscrito: string;
+    nombre: string;
+    apellido: string;
+    cedula: string;
+    email: string;
+    telefono: string;
+    cargo: string;
+    dependencia: string;
+    estado: 'PENDIENTE' | 'APROBADA' | 'RECHAZADA';
+    motivo_rechazo?: string | null;
+    reviewed_by?: string | null;
+    reviewed_at?: string | null;
+    created_at: string;
+  }
+
+  const [registrationRequests, setRegistrationRequests] = useState<RegistrationRequestRow[]>([]);
+  const [registrationLoading, setRegistrationLoading] = useState(false);
+  const [registrationError, setRegistrationError] = useState<string | null>(null);
+  const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
+  const [approvedInvite, setApprovedInvite] = useState<{
+    userId: string;
+    nombre: string;
+    ente: string;
+    code: string;
+    expiresAt: string;
+  } | null>(null);
   
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -91,6 +122,22 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
   const [resetPrecargadoUser, setResetPrecargadoUser] = useState<UserAccount | null>(null);
   const [isActionLoading, setIsActionLoading] = useState(false);
 
+  interface ActiveSessionRow {
+    id: string;
+    user_id: string;
+    scope: string;
+    created_at: string;
+    expires_at: string;
+    last_seen_at: string | null;
+    ip: string | null;
+    user_agent: string | null;
+  }
+
+  const [isSessionsOpen, setIsSessionsOpen] = useState(false);
+  const [activeSessions, setActiveSessions] = useState<ActiveSessionRow[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
+
   // Sincronización soberana con la base de datos de usuarios
   useEffect(() => {
     fetch('/api/v1/admin/users')
@@ -104,6 +151,87 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
         console.warn('Backend users not available, using initial users cache:', err);
       });
   }, []);
+
+  const loadRegistrationRequests = async () => {
+    setRegistrationLoading(true);
+    setRegistrationError(null);
+    try {
+      const response = await fetch('/api/v1/admin/registration-requests');
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || data.message || 'No fue posible cargar las solicitudes.');
+      }
+      setRegistrationRequests(Array.isArray(data.requests) ? data.requests : []);
+    } catch (error) {
+      setRegistrationError(error instanceof Error ? error.message : 'Error de conexión.');
+    } finally {
+      setRegistrationLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'SOLICITUDES') {
+      loadRegistrationRequests();
+    }
+  }, [activeTab]);
+
+  const handleApproveRegistrationRequest = async (requestId: string) => {
+    setProcessingRequestId(requestId);
+    try {
+      const response = await fetch('/api/v1/admin/registration-requests/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestId })
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok || !data.success || !data.user) {
+        showToast(data.message || data.error || 'No fue posible aprobar la solicitud.', 'error');
+        return;
+      }
+
+      setApprovedInvite({
+        userId: data.user.id,
+        nombre: `${data.user.nombre} ${data.user.apellido}`,
+        ente: data.user.enteAdscrito,
+        code: data.inviteCode,
+        expiresAt: data.inviteExpiresAt
+      });
+      showToast(`Solicitud aprobada. Cuenta ${data.user.id} creada en estado PRECARGADO.`, 'success');
+      await loadRegistrationRequests();
+    } catch {
+      showToast('Error de conexión al aprobar la solicitud.', 'error');
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
+
+  const handleRejectRegistrationRequest = async (requestId: string) => {
+    const motivo = window.prompt('Indique el motivo del rechazo:');
+    if (motivo === null) return;
+
+    setProcessingRequestId(requestId);
+    try {
+      const response = await fetch('/api/v1/admin/registration-requests/reject', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestId, motivo })
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok || !data.success) {
+        showToast(data.message || data.error || 'No fue posible rechazar la solicitud.', 'error');
+        return;
+      }
+
+      showToast('Solicitud rechazada.', 'info');
+      await loadRegistrationRequests();
+    } catch {
+      showToast('Error de conexión al rechazar la solicitud.', 'error');
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
 
   // Form State for Create / Edit
   const [formData, setFormData] = useState<Partial<UserAccount>>({
@@ -349,6 +477,49 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
     }
   };
 
+  const loadActiveSessions = async () => {
+    setSessionsLoading(true);
+    setSessionsError(null);
+    try {
+      const response = await fetch('/api/v1/admin/sessions', { credentials: 'same-origin' });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        setSessionsError(data.error || 'No fue posible cargar las sesiones.');
+        return;
+      }
+      setActiveSessions(data.sessions || []);
+    } catch {
+      setSessionsError('Error de conexión al consultar sesiones.');
+    } finally {
+      setSessionsLoading(false);
+    }
+  };
+
+  const openSessionsPanel = () => {
+    setIsSessionsOpen(true);
+    loadActiveSessions();
+  };
+
+  const revokeActiveSession = async (sessionId: string) => {
+    try {
+      const response = await fetch('/api/v1/admin/sessions/revoke', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        showToast(data.error || 'No fue posible revocar la sesión.', 'error');
+        return;
+      }
+      showToast('Sesión revocada correctamente.', 'success');
+      await loadActiveSessions();
+    } catch {
+      showToast('Error de conexión al revocar la sesión.', 'error');
+    }
+  };
+
   const handleRoleSystemChange = (roleId: SystemRole) => {
     const roleDef = roles.find(r => r.id === roleId);
     if (roleDef) {
@@ -469,6 +640,13 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={openSessionsPanel}
+            className="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+          >
+            <ShieldCheck className="w-4 h-4 text-emerald-300" />
+            <span>Sesiones Activas</span>
+          </button>
           <button
             onClick={handleOpenCreateModal}
             className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-xs transition-colors cursor-pointer"
@@ -600,6 +778,25 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
           </button>
 
           <button
+            onClick={() => setActiveTab('SOLICITUDES')}
+            className={`pb-3 px-1 text-sm font-semibold flex items-center space-x-2 border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'SOLICITUDES'
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>
+              Solicitudes de Registro
+              {registrationRequests.filter(request => request.estado === 'PENDIENTE').length > 0 && (
+                <span className="ml-1.5 text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded-full">
+                  {registrationRequests.filter(request => request.estado === 'PENDIENTE').length}
+                </span>
+              )}
+            </span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('LOGS_SEGURIDAD')}
             className={`pb-3 px-1 text-sm font-semibold flex items-center space-x-2 border-b-2 transition-colors cursor-pointer ${
               activeTab === 'LOGS_SEGURIDAD'
@@ -638,7 +835,7 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
                   )}
                 </div>
                 <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-                  Active la perspectiva de cualquier usuario para auditar cómo se despliega el menú lateral y qué módulos se le presentan según su perfil oficial. Por ejemplo, al seleccionar a <span className="text-amber-300 font-semibold">Jorge Márquez (CONATEL)</span>, el sistema desplegará únicamente sus 5 módulos asignados.
+                  Active la perspectiva de cualquier usuario para auditar cómo se despliega el menú lateral y qué módulos se le presentan según su perfil oficial. Por ejemplo, al seleccionar a <span className="text-amber-300 font-semibold">Operador CONATEL (CONATEL)</span>, el sistema desplegará únicamente sus 5 módulos asignados.
                 </p>
                 {simulatedUser && (
                   <div className="mt-2.5 flex items-center space-x-2 text-xs">
@@ -1015,6 +1212,147 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
         </div>
       )}
 
+      {/* TAB: SOLICITUDES PÚBLICAS DE REGISTRO */}
+      {activeTab === 'SOLICITUDES' && (
+        <div className="space-y-4">
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 font-['Space_Grotesk'] flex items-center gap-2">
+                <UserPlus className="w-5 h-5 text-emerald-600" />
+                Solicitudes de Registro
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Altas solicitadas por funcionarios no precargados. Aprobar crea la cuenta en estado PRECARGADO y emite una invitación de un solo uso.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={loadRegistrationRequests}
+              disabled={registrationLoading}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer disabled:opacity-60 shrink-0"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${registrationLoading ? 'animate-spin' : ''}`} />
+              Actualizar
+            </button>
+          </div>
+
+          {registrationError && (
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{registrationError}</span>
+            </div>
+          )}
+
+          {registrationLoading ? (
+            <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500 flex flex-col items-center gap-3">
+              <span className="inline-block w-5 h-5 border-2 border-slate-300 border-t-slate-700 rounded-full animate-spin" />
+              Cargando solicitudes...
+            </div>
+          ) : registrationRequests.length === 0 ? (
+            <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">
+              No hay solicitudes de registro.
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Fecha</th>
+                      <th className="px-4 py-3 font-semibold">Ente</th>
+                      <th className="px-4 py-3 font-semibold">Funcionario</th>
+                      <th className="px-4 py-3 font-semibold">Cédula</th>
+                      <th className="px-4 py-3 font-semibold">Contacto</th>
+                      <th className="px-4 py-3 font-semibold">Cargo</th>
+                      <th className="px-4 py-3 font-semibold">Estado</th>
+                      <th className="px-4 py-3 font-semibold text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {registrationRequests.map(request => {
+                      const isProcessing = processingRequestId === request.id;
+                      return (
+                        <tr key={request.id} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-3 text-slate-500 whitespace-nowrap">
+                            {new Date(request.created_at).toLocaleString('es-VE')}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-semibold text-slate-800">{request.ente_adscrito}</div>
+                            <div className="text-[10px] text-slate-400">{request.dependencia}</div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-semibold text-slate-900">{request.nombre} {request.apellido}</div>
+                            <div className="text-[10px] text-slate-400 font-mono">{request.id}</div>
+                          </td>
+                          <td className="px-4 py-3 font-mono text-slate-700 whitespace-nowrap">{request.cedula}</td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-1 text-slate-600">
+                              <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span className="truncate max-w-[180px]">{request.email}</span>
+                            </div>
+                            <div className="flex items-center gap-1 text-slate-500 mt-0.5">
+                              <Phone className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span>{request.telefono}</span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-slate-600">{request.cargo}</td>
+                          <td className="px-4 py-3">
+                            <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              request.estado === 'PENDIENTE'
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : request.estado === 'APROBADA'
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                  : 'bg-rose-50 text-rose-800 border-rose-200'
+                            }`}>
+                              {request.estado}
+                            </span>
+                            {request.estado === 'RECHAZADA' && request.motivo_rechazo && (
+                              <div className="text-[10px] text-rose-600 mt-1 max-w-[160px]">{request.motivo_rechazo}</div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
+                            {request.estado === 'PENDIENTE' ? (
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleApproveRegistrationRequest(request.id)}
+                                  disabled={isProcessing}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                                  title="Aprobar y generar invitación"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                  Aprobar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRejectRegistrationRequest(request.id)}
+                                  disabled={isProcessing}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                                  title="Rechazar solicitud"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                  Rechazar
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="text-right text-[10px] text-slate-400">
+                                {request.reviewed_at
+                                  ? new Date(request.reviewed_at).toLocaleString('es-VE')
+                                  : 'Revisada'}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* TAB 2: MATRIZ DE ROLES & RBAC */}
       {activeTab === 'MATRIZ_ROLES' && (
         <div className="space-y-6">
@@ -1226,12 +1564,12 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
 
             <div className="divide-y divide-slate-100 text-xs">
               {[
-                { time: '2026-09-02 08:14:22', user: 'Ing. Sahib Franco', cedula: 'V-13537582', rol: 'SUPER_ADMIN', accion: 'LOGIN_2FA_SUCCESS', ip: '10.0.12.45', status: 'OK' },
-                { time: '2026-09-02 08:10:05', user: 'Dra. Marlene Briceño', cedula: 'V-11849201', rol: 'AUDITOR_CONTRALOR', accion: 'VERIFY_INTEGRITY_HASH', ip: '10.0.12.88', status: 'OK' },
-                { time: '2026-09-02 08:02:19', user: 'Dra. Valentina Rondón', cedula: 'V-13492810', rol: 'VICEMINISTRO', accion: 'SIGN_APPROVAL_SEMANA_35', ip: '10.0.10.12', status: 'OK' },
-                { time: '2026-09-02 07:45:50', user: 'Lic. Miguel Ángel Pérez', cedula: 'V-11029384', rol: 'MINISTRO', accion: 'GENERATE_AI_BRIEF', ip: '10.0.10.01', status: 'OK' },
-                { time: '2026-09-01 08:45:12', user: 'Lic. Gabriel Morales', cedula: 'V-14829301', rol: 'SALA_OPERATIVA_ENTE', accion: 'SUBMIT_WEEKLY_DATA_VTV', ip: '10.20.4.15', status: 'OK' },
-                { time: '2026-09-01 09:12:40', user: 'Ing. Carlos Mendoza', cedula: 'V-12495810', rol: 'SALA_OPERATIVA_ENTE', accion: 'SUBMIT_TOWER_STATUS_REDTV', ip: '10.30.2.20', status: 'OK' },
+                { time: '2026-09-02 08:14:22', user: 'Admin Demo', cedula: 'V-90000001', rol: 'SUPER_ADMIN', accion: 'LOGIN_2FA_SUCCESS', ip: '10.0.12.45', status: 'OK' },
+                { time: '2026-09-02 08:10:05', user: 'Dra. Auditor Demo', cedula: 'V-90000007', rol: 'AUDITOR_CONTRALOR', accion: 'VERIFY_INTEGRITY_HASH', ip: '10.0.12.88', status: 'OK' },
+                { time: '2026-09-02 08:02:19', user: 'Viceministra Demo', cedula: 'V-90000003', rol: 'VICEMINISTRO', accion: 'SIGN_APPROVAL_SEMANA_35', ip: '10.0.10.12', status: 'OK' },
+                { time: '2026-09-02 07:45:50', user: 'Ministro Demo', cedula: 'V-90000002', rol: 'MINISTRO', accion: 'GENERATE_AI_BRIEF', ip: '10.0.10.01', status: 'OK' },
+                { time: '2026-09-01 08:45:12', user: 'Operador VTV', cedula: 'V-90000004', rol: 'SALA_OPERATIVA_ENTE', accion: 'SUBMIT_WEEKLY_DATA_VTV', ip: '10.20.4.15', status: 'OK' },
+                { time: '2026-09-01 09:12:40', user: 'Operador REDTV', cedula: 'V-90000005', rol: 'SALA_OPERATIVA_ENTE', accion: 'SUBMIT_TOWER_STATUS_REDTV', ip: '10.30.2.20', status: 'OK' },
               ].map((log, idx) => (
                 <div key={idx} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/80 px-2 rounded-lg transition-colors">
                   <div className="flex items-center space-x-3">
@@ -1762,6 +2100,159 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
                   {isActionLoading ? 'Restableciendo...' : 'Confirmar Restablecimiento'}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isSessionsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="w-full max-w-4xl bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col text-slate-800">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center space-x-2">
+                <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 font-['Space_Grotesk']">
+                    Sesiones Activas
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Revocación inmediata de sesiones persistidas. La sesión actual también puede revocarse.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={loadActiveSessions}
+                  disabled={sessionsLoading}
+                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white rounded-lg text-xs font-semibold cursor-pointer"
+                >
+                  {sessionsLoading ? 'Actualizando...' : 'Actualizar'}
+                </button>
+                <button
+                  onClick={() => setIsSessionsOpen(false)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-5 max-h-[60vh] overflow-y-auto">
+              {sessionsError && (
+                <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
+                  {sessionsError}
+                </div>
+              )}
+
+              {activeSessions.length === 0 ? (
+                <p className="text-xs text-slate-500 py-8 text-center">
+                  No hay sesiones activas registradas.
+                </p>
+              ) : (
+                <table className="w-full text-left text-xs border border-slate-200 rounded-xl">
+                  <thead className="bg-slate-50 text-slate-500">
+                    <tr>
+                      <th className="p-3">Usuario</th>
+                      <th className="p-3">Ámbito</th>
+                      <th className="p-3">Inicio</th>
+                      <th className="p-3">Expira</th>
+                      <th className="p-3">Último uso</th>
+                      <th className="p-3">Origen</th>
+                      <th className="p-3">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {activeSessions.map(session => (
+                      <tr key={session.id} className="hover:bg-slate-50">
+                        <td className="p-3 font-mono text-[11px] text-slate-700">{session.user_id}</td>
+                        <td className="p-3 text-slate-600">{session.scope}</td>
+                        <td className="p-3 text-slate-500">{session.created_at}</td>
+                        <td className="p-3 text-slate-500">{session.expires_at}</td>
+                        <td className="p-3 text-slate-500">{session.last_seen_at || 'N/A'}</td>
+                        <td className="p-3 text-slate-500 font-mono text-[10px]">{session.ip || 'N/A'}</td>
+                        <td className="p-3">
+                          <button
+                            onClick={() => revokeActiveSession(session.id)}
+                            className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Revocar
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Invitación generada al aprobar una solicitud */}
+      {approvedInvite && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-slate-800">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-emerald-50">
+              <div className="flex items-center space-x-2 text-emerald-800">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                <h3 className="text-sm font-bold font-['Space_Grotesk']">Invitación de Formalización Generada</h3>
+              </div>
+              <button
+                onClick={() => setApprovedInvite(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
+                aria-label="Cerrar invitación generada"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Funcionario:</span>
+                  <span className="font-semibold text-slate-900">{approvedInvite.nombre}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Ente:</span>
+                  <span className="font-semibold text-slate-900">{approvedInvite.ente}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Cuenta:</span>
+                  <span className="font-mono text-slate-700">{approvedInvite.userId}</span>
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[11px] font-semibold text-slate-600 mb-1">Código de invitación (un solo uso)</div>
+                <div className="flex items-center gap-2 p-3 bg-slate-950 rounded-xl border border-slate-800">
+                  <code className="flex-1 font-mono text-sm tracking-widest text-emerald-300 break-all">
+                    {approvedInvite.code}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => navigator.clipboard.writeText(approvedInvite.code)}
+                    className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-[10px] font-semibold cursor-pointer shrink-0"
+                  >
+                    Copiar
+                  </button>
+                </div>
+                <p className="text-[10px] text-slate-500 mt-1.5">
+                  Vence: {approvedInvite.expiresAt ? new Date(approvedInvite.expiresAt).toLocaleString('es-VE') : 'N/A'}.
+                  Entréguelo por un canal seguro. No se volverá a mostrar.
+                </p>
+              </div>
+
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800">
+                El funcionario debe entrar al login, elegir <strong>“Mi cuenta está precargada”</strong>, seleccionar su ente y nombre, e ingresar este código para cargar fotografía y contraseña.
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setApprovedInvite(null)}
+                className="w-full px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                Entendido
+              </button>
             </div>
           </div>
         </div>

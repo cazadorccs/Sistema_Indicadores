@@ -14,6 +14,7 @@ export type IndicatorModule =
   | 'DASHBOARD_DIGITAL'
   | 'DASHBOARD_OPERATIVIDAD'
   | 'DASHBOARD_EXECUTIVE_CLEVEL'
+  | 'CUMPLIMIENTO_SCIC'
   | 'CAPTURA'
   | 'CAPTURA_SCIC_ENTE'
   | 'CAPTURA_CONTROL'
@@ -209,6 +210,8 @@ export interface DigitalRowTramites {
 }
 
 export interface RedesRowKpisCanales {
+  /** Código SCIC cuando la fila representa un indicador (p. ej. RED-ENG en la fila TOTAL). */
+  codigo?: string;
   plataforma: string;
   metaSemanalVistas: number;
   vistasLogradas: number;
@@ -590,6 +593,8 @@ export interface FullWeeklyReport {
   eje2Data?: Eje2InstrumentoData;
   eje3Data?: Eje3InstrumentoData;
   eje4Data?: Eje4InstrumentoData;
+  /** Valores SCIC importados por código, incluyendo indicadores sin fila propia en eje1Data. */
+  scicValues?: Record<string, number>;
   plataformasData: PlatformsTechnicalData;
   strategicData: StrategicMIPCCIData;
   vulnerabilityRows: TalentVulnerabilityRow[];

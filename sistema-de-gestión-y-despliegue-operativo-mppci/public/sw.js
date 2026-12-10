@@ -2,9 +2,18 @@
 // SERVICE WORKER SOBERANO PWA — SGDO-VSCC (OFFLINE-FIRST DESIGN)
 // Conformidad: Principio I de la Guía Maestra de Ingeniería Institucional
 // =========================================================================
+//
+// NOTA IMPORTANTE:
+// Este Service Worker está pensado para PRODUCCIÓN. En desarrollo (Vite)
+// interceptar módulos TSX/HMR provoca ERR_FAILED, por lo que `src/main.tsx`
+// solo registra el SW cuando `import.meta.env.PROD` es verdadero y, en dev,
+// desregistra cualquier SW existente.
+//
+// Aun así, el handler de `fetch` es defensivo: ignora esquemas que Cache API
+// no soporta (chrome-extension:, etc.), métodos distintos de GET y recursos
+// de desarrollo.
 
-const CACHE_NAME_STATIC = 'sgdo-static-v1';
-const CACHE_NAME_DATA = 'sgdo-data-v1';
+const CACHE_NAME_STATIC = 'sgdo-static-v3';
 
 const STATIC_ASSETS = [
   '/',
@@ -13,103 +22,134 @@ const STATIC_ASSETS = [
   '/logos/LOGOTIPO VSCC_V1-VSCC.png'
 ];
 
-// Instalación del Service Worker: precacheo del shell soberano
+// Recursos que nunca deben pasar por la caché del SW
+const IGNORED_PATTERNS = [
+  /@vite\/client/,
+  /@react-refresh/,
+  /^\/src\//,
+  /^\/@fs\//,
+  /^\/@vite\//,
+  /\.tsx?$/,
+  /\.jsx?$/,
+  /\.vue$/,
+  /\.svelte$/,
+  /\.map$/,
+  /^\/node_modules\//
+];
+
+function isSupportedScheme(url) {
+  return url.protocol === 'http:' || url.protocol === 'https:';
+}
+
+function shouldIgnoreRequest(url) {
+  if (!isSupportedScheme(url)) return true;
+  if (IGNORED_PATTERNS.some((pattern) => pattern.test(url.pathname))) return true;
+  if (IGNORED_PATTERNS.some((pattern) => pattern.test(url.href))) return true;
+  return false;
+}
+
+// Escritura defensiva: Cache API lanza si el esquema o la respuesta no son válidos
+async function safeCachePut(request, response) {
+  try {
+    const cache = await caches.open(CACHE_NAME_STATIC);
+    await cache.put(request, response);
+  } catch (err) {
+    // No es un error crítico: simplemente no se cachea este recurso.
+    console.debug('[SW] Recurso no cacheable:', request.url, err && err.message);
+  }
+}
+
+// Instalación: precacheo del shell soberano
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME_STATIC).then((cache) => {
-      console.log('[SW] Pre-cacheando App Shell soberano...');
-      return cache.addAll(STATIC_ASSETS).catch((err) => {
-        console.warn('[SW] Aviso al precachear algunos recursos:', err);
-      });
-    }).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME_STATIC)
+      .then((cache) => {
+        console.log('[SW] Pre-cacheando App Shell soberano...');
+        return cache.addAll(STATIC_ASSETS).catch((err) => {
+          console.warn('[SW] Aviso al precachear algunos recursos:', err);
+        });
+      })
+      .then(() => self.skipWaiting())
   );
 });
 
 // Activación: limpieza de cachés antiguos
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME_STATIC && key !== CACHE_NAME_DATA) {
-            console.log('[SW] Eliminando caché obsoleto:', key);
-            return caches.delete(key);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.map((key) => {
+            if (key !== CACHE_NAME_STATIC) {
+              console.log('[SW] Eliminando caché obsoleto:', key);
+              return caches.delete(key);
+            }
+            return undefined;
+          })
+        )
+      )
+      .then(() => self.clients.claim())
   );
 });
 
-// Intercepción de peticiones: CacheFirst para estáticos, NetworkFirst para API
+// Intercepción de peticiones
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
+  const { request } = event;
 
-  // Ignorar métodos no GET
-  if (event.request.method !== 'GET') {
+  // Solo GET
+  if (request.method !== 'GET') return;
+
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
     return;
   }
 
-  // 1. Peticiones de API: Estrategia NetworkFirst con fallback a caché
+  // Esquemas no soportados (chrome-extension:, data:, blob:, etc.)
+  // y recursos de desarrollo: dejar pasar sin interceptar.
+  if (shouldIgnoreRequest(url)) return;
+
+  // API: siempre red. Nunca se cachean datos autenticados.
   if (url.pathname.startsWith('/api/')) {
-    event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME_DATA).then((cache) => {
-              cache.put(event.request, responseClone);
-            });
-          }
-          return networkResponse;
-        })
-        .catch(async () => {
-          console.warn('[SW] Red no disponible, recuperando API desde caché local:', url.pathname);
-          const cachedResponse = await caches.match(event.request);
-          if (cachedResponse) {
-            return cachedResponse;
-          }
-          // Respuesta de contingencia offline si no está en caché
-          return new Response(
-            JSON.stringify({
-              offline: true,
-              message: 'Modo desconectado soberano activo. Datos temporales no disponibles en caché.',
-              timestamp: new Date().toISOString()
-            }),
-            { headers: { 'Content-Type': 'application/json' }, status: 200 }
-          );
-        })
-    );
+    event.respondWith(fetch(request));
     return;
   }
 
-  // 2. Activos Estáticos (JS, CSS, Imágenes, Fuentes): Estrategia CacheFirst con Network Fallback
+  // Estáticos: CacheFirst con revalidación en segundo plano
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        // En segundo plano refrescar caché (Stale-While-Revalidate selectivo)
-        fetch(event.request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            caches.open(CACHE_NAME_STATIC).then((cache) => cache.put(event.request, networkResponse));
-          }
-        }).catch(() => {});
-        return cachedResponse;
-      }
+    caches
+      .match(request)
+      .then((cachedResponse) => {
+        if (cachedResponse) {
+          fetch(request)
+            .then((networkResponse) => {
+              if (networkResponse && networkResponse.status === 200) {
+                safeCachePut(request, networkResponse);
+              }
+            })
+            .catch(() => {});
+          return cachedResponse;
+        }
 
-      return fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME_STATIC).then((cache) => cache.put(event.request, responseClone));
-          }
-          return networkResponse;
-        })
-        .catch(() => {
-          // Si es navegación HTML, retornar shell base
-          if (event.request.headers.get('accept')?.includes('text/html')) {
-            return caches.match('/index.html');
-          }
-        });
-    })
+        return fetch(request)
+          .then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200) {
+              safeCachePut(request, networkResponse.clone());
+            }
+            return networkResponse;
+          })
+          .catch(async () => {
+            const accept = request.headers.get('accept') || '';
+            if (accept.includes('text/html')) {
+              const shell = await caches.match('/index.html');
+              if (shell) return shell;
+            }
+            return Response.error();
+          });
+      })
+      .catch(() => Response.error())
   );
 });

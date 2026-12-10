@@ -38,9 +38,9 @@ import {
   getIndicatorsForEnte, 
   getEnteIndicatorsStats, 
   parseIndicatorVariables,
-  downloadEnteExcelTemplate,
   ENTE_ID_TO_SCIC_NAME
 } from '../utils/enteIndicatorsMapping';
+import { downloadExcelTemplate } from '../utils/excelImportExportEngine';
 import { evaluateScicFormula } from '../utils/scicFormulaEngine';
 
 interface EnteCaptureModuleProps {
@@ -268,7 +268,10 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
   // Download custom Excel template for this Ente
   const handleDownloadTemplate = () => {
     if (!currentEnte) return;
-    downloadEnteExcelTemplate(currentEnte, enteIndicators, currentReport.control.semanaEpidemiologica || 36);
+    void downloadExcelTemplate('xlsx', currentReport, {
+      enteId: currentEnte.id,
+      indicators: enteIndicators
+    });
   };
 
   // Save report with updated Ente data

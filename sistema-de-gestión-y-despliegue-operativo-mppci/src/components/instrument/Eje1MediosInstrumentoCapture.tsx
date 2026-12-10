@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { 
   Tv, 
   Radio, 
@@ -13,6 +13,14 @@ import {
   Info
 } from 'lucide-react';
 import { Eje1InstrumentoData, UserAccount, EnteInfo, ControlVariables } from '../../types';
+import { ENTES_MIPCCI } from '../../data/mockData';
+import { getIndicatorsForEnte } from '../../utils/enteIndicatorsMapping';
+import { buildEje1CodeFilter, normalizeEje1Code } from '../../utils/eje1ChecklistFilter';
+import {
+  Eje1SubTabId,
+  countEje1IndicatorsBySubTab,
+  firstEnabledEje1SubTab
+} from '../../utils/eje1SubsectionCounts';
 import { ImpresosSection } from './ImpresosSection';
 import { RadiosSection } from './RadiosSection';
 import { AudiovisualesSection } from './AudiovisualesSection';
@@ -28,13 +36,7 @@ interface Eje1MediosInstrumentoCaptureProps {
   userEnte?: EnteInfo | null;
 }
 
-export type Eje1SubTab = 
-  | '1A_IMPRESOS' 
-  | '1B_RADIOS' 
-  | '1C_AUDIOVISUALES' 
-  | '1D_DIGITALES' 
-  | '1E_REDES' 
-  | '1F_COMPUESTOS';
+export type Eje1SubTab = Eje1SubTabId;
 
 export const Eje1MediosInstrumentoCapture: React.FC<Eje1MediosInstrumentoCaptureProps> = ({
   eje1Data,
@@ -54,7 +56,103 @@ export const Eje1MediosInstrumentoCapture: React.FC<Eje1MediosInstrumentoCapture
     return '1C_AUDIOVISUALES';
   };
 
-  const [activeSubTab, setActiveSubTab] = useState<Eje1SubTab>(getDefaultSubTab());
+  const resolvedEnte = userEnte || ENTES_MIPCCI.find(
+    ente =>
+      ente.id === control.enteAdscrito ||
+      ente.siglas === control.enteAdscrito ||
+      ente.nombre === control.enteAdscrito
+  ) || null;
+
+  // Versión del checklist: permite refrescar la captura cuando el usuario
+  // activa o desactiva indicadores del ente.
+  const [checklistVersion, setChecklistVersion] = useState(0);
+
+  useEffect(() => {
+    const handleChecklistUpdated = () => setChecklistVersion(prev => prev + 1);
+    window.addEventListener('sgdo-checklist-updated', handleChecklistUpdated);
+    return () => window.removeEventListener('sgdo-checklist-updated', handleChecklistUpdated);
+  }, []);
+
+  const checklistIndicators = useMemo(
+    () => (resolvedEnte?.id ? getIndicatorsForEnte(resolvedEnte.id) : []),
+    // checklistVersion se incrementa al modificar el checklist del ente
+    // (evento global 'sgdo-checklist-updated') para recalcular la vista.
+    [resolvedEnte?.id, checklistVersion]
+  );
+
+  // Solo los indicadores activados en el checklist del ente deben capturarse.
+  // `null` cuando no hay checklist: se conserva el instrumento completo.
+  const allowedCodes = useMemo(
+    () => buildEje1CodeFilter(checklistIndicators),
+    [checklistIndicators]
+  );
+
+  // Códigos que este instrumento puede capturar realmente (filas de formulario).
+  const instrumentCodes = useMemo<ReadonlySet<string>>(() => {
+    const codes = new Set<string>();
+    const add = (rows: Array<{ codigo?: string }>) => {
+      rows.forEach(row => {
+        const code = normalizeEje1Code(row.codigo);
+        if (code) codes.add(code);
+      });
+    };
+
+    add(eje1Data.impresos.produccion);
+    add(eje1Data.impresos.editorial);
+    add(eje1Data.impresos.distribucion);
+    add(eje1Data.radios.alcance);
+    add(eje1Data.radios.produccion);
+    add(eje1Data.radios.infraestructura);
+    add(eje1Data.audiovisuales.alcance);
+    add(eje1Data.audiovisuales.produccion);
+    add(eje1Data.audiovisuales.logistica);
+    add(eje1Data.digitales.portales);
+    add(eje1Data.digitales.suscripciones);
+    add(eje1Data.digitales.tramitesServicios);
+    add(eje1Data.redesSociales.produccionTactica);
+    add(eje1Data.redesSociales.creadoresAliados);
+    add(eje1Data.redesSociales.kpisCanales);
+
+    return codes;
+  }, [eje1Data]);
+
+  // Indicadores activos del checklist que sí tienen formulario en este Eje 1.
+  const capturableIndicators = useMemo(
+    () =>
+      checklistIndicators.filter(indicator =>
+        instrumentCodes.has(normalizeEje1Code(indicator.codigo))
+      ),
+    [checklistIndicators, instrumentCodes]
+  );
+
+  // Indicadores del checklist que aún no tienen formulario en el instrumento.
+  const missingFormIndicators = useMemo(
+    () =>
+      checklistIndicators
+        .map(indicator => normalizeEje1Code(indicator.codigo))
+        .filter(code => code && !instrumentCodes.has(code)),
+    [checklistIndicators, instrumentCodes]
+  );
+
+  const hasChecklist = checklistIndicators.length > 0;
+
+  const counts = useMemo<Record<Eje1SubTabId, number>>(
+    () => countEje1IndicatorsBySubTab(capturableIndicators),
+    [capturableIndicators]
+  );
+
+  const [activeSubTab, setActiveSubTab] = useState<Eje1SubTab>(() => {
+    const preferred = getDefaultSubTab();
+    if (!hasChecklist || (counts[preferred] ?? 0) > 0) return preferred;
+    return firstEnabledEje1SubTab(counts) || preferred;
+  });
+
+  useEffect(() => {
+    if (hasChecklist && (counts[activeSubTab] ?? 0) === 0) {
+      const fallback = firstEnabledEje1SubTab(counts);
+      if (fallback) setActiveSubTab(fallback);
+    }
+  }, [hasChecklist, counts, activeSubTab]);
 
   // --- Handlers for Impresos ---
   const handleUpdateImpresosProduccion = (index: number, field: string, value: any) => {
@@ -238,13 +336,24 @@ export const Eje1MediosInstrumentoCapture: React.FC<Eje1MediosInstrumentoCapture
   };
 
   const subTabs = [
-    { id: '1A_IMPRESOS' as const, label: '1.A Medios Impresos', icon: Newspaper, count: '17 Indicadores' },
-    { id: '1B_RADIOS' as const, label: '1.B Radios AM/FM', icon: Radio, count: '18 Indicadores' },
-    { id: '1C_AUDIOVISUALES' as const, label: '1.C Audiovisuales / TV', icon: Tv, count: '19 Indicadores' },
-    { id: '1D_DIGITALES' as const, label: '1.D Medios Digitales', icon: Globe, count: '18 Indicadores' },
-    { id: '1E_REDES' as const, label: '1.E Redes Sociales', icon: Share2, count: '16 Indicadores' },
-    { id: '1F_COMPUESTOS' as const, label: 'Anexo: Compuestos (IDMG)', icon: Award, count: 'Fórmulas Clave' },
+    { id: '1A_IMPRESOS' as const, label: '1.A Medios Impresos', icon: Newspaper },
+    { id: '1B_RADIOS' as const, label: '1.B Radios AM/FM', icon: Radio },
+    { id: '1C_AUDIOVISUALES' as const, label: '1.C Audiovisuales / TV', icon: Tv },
+    { id: '1D_DIGITALES' as const, label: '1.D Medios Digitales', icon: Globe },
+    { id: '1E_REDES' as const, label: '1.E Redes Sociales', icon: Share2 },
+    { id: '1F_COMPUESTOS' as const, label: 'Anexo: Compuestos (IDMG)', icon: Award },
   ];
+
+  const fallbackCounts: Record<Eje1SubTab, number> = {
+    '1A_IMPRESOS': 17,
+    '1B_RADIOS': 18,
+    '1C_AUDIOVISUALES': 19,
+    '1D_DIGITALES': 18,
+    '1E_REDES': 16,
+    '1F_COMPUESTOS': 0
+  };
+
+  const effectiveCounts = hasChecklist ? counts : fallbackCounts;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -260,7 +369,11 @@ export const Eje1MediosInstrumentoCapture: React.FC<Eje1MediosInstrumentoCapture
                 <span className="text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">
                   EJE 1 • INSTRUMENTO OFICIAL
                 </span>
-                <span className="text-xs text-slate-500">65+ Indicadores Estandarizados</span>
+                <span className="text-xs text-slate-500">
+                  {hasChecklist
+                    ? `${capturableIndicators.length} de ${checklistIndicators.length} Indicadores del Checklist`
+                    : '65+ Indicadores Estandarizados'}
+                </span>
               </div>
               <h2 className="text-lg font-bold text-slate-900 font-['Space_Grotesk']">
                 Medios de Comunicación Social del Estado
@@ -284,22 +397,62 @@ export const Eje1MediosInstrumentoCapture: React.FC<Eje1MediosInstrumentoCapture
           {subTabs.map(tab => {
             const Icon = tab.icon;
             const isActive = activeSubTab === tab.id;
+            const count = effectiveCounts[tab.id];
+            const isEnabled = !hasChecklist || count > 0;
+
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveSubTab(tab.id)}
-                className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-white text-emerald-700 shadow-sm border border-slate-200 font-bold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                type="button"
+                onClick={() => {
+                  if (isEnabled) setActiveSubTab(tab.id);
+                }}
+                disabled={!isEnabled}
+                aria-disabled={!isEnabled}
+                title={
+                  !isEnabled
+                    ? 'Sin indicadores activos en el checklist de su ente'
+                    : `${count} indicador(es) activo(s) en el checklist`
+                }
+                className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
+                  !isEnabled
+                    ? 'opacity-40 cursor-not-allowed text-slate-500'
+                    : isActive
+                      ? 'bg-white text-emerald-700 shadow-sm border border-slate-200 font-bold cursor-pointer'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 cursor-pointer'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
                 <span>{tab.label}</span>
+                <span
+                  className={`ml-2 min-w-[1.4rem] text-center text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                    !isEnabled
+                      ? 'bg-slate-200 text-slate-400'
+                      : isActive
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  {tab.id === '1F_COMPUESTOS' && !hasChecklist ? '—' : count}
+                </span>
               </button>
             );
           })}
         </div>
+
+        {/* Indicadores del checklist sin formulario en este instrumento */}
+        {hasChecklist && missingFormIndicators.length > 0 && (
+          <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
+            <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <strong>{missingFormIndicators.length} indicador(es) del checklist sin formulario en este Eje 1:</strong>{' '}
+              <span className="font-mono">{missingFormIndicators.join(', ')}</span>.
+              <span className="block text-amber-700 mt-0.5">
+                No se muestran en la captura porque aún no tienen planilla asociada en el instrumento.
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Sub-Section 1.A */}
@@ -311,6 +464,7 @@ export const Eje1MediosInstrumentoCapture: React.FC<Eje1MediosInstrumentoCapture
           onChangeProduccion={handleUpdateImpresosProduccion}
           onChangeEditorial={handleUpdateImpresosEditorial}
           onChangeDistribucion={handleUpdateImpresosDistribucion}
+          allowedCodes={allowedCodes}
         />
       )}
 
@@ -325,6 +479,7 @@ export const Eje1MediosInstrumentoCapture: React.FC<Eje1MediosInstrumentoCapture
           onChangeProduccion={handleUpdateRadiosProduccion}
           onChangeDesgloseTematico={handleUpdateRadiosDesgloseTematico}
           onChangeInfraestructura={handleUpdateRadiosInfraestructura}
+          allowedCodes={allowedCodes}
         />
       )}
 
@@ -339,6 +494,7 @@ export const Eje1MediosInstrumentoCapture: React.FC<Eje1MediosInstrumentoCapture
           onChangeProduccion={handleUpdateAudiovisualesProduccion}
           onChangeDesgloseProduccion={handleUpdateAudiovisualesDesgloseProduccion}
           onChangeLogistica={handleUpdateAudiovisualesLogistica}
+          allowedCodes={allowedCodes}
         />
       )}
 
@@ -353,6 +509,7 @@ export const Eje1MediosInstrumentoCapture: React.FC<Eje1MediosInstrumentoCapture
           onChangeContenidoTematico={handleUpdateDigitalesContenidoTematico}
           onChangeSuscripciones={handleUpdateDigitalesSuscripciones}
           onChangeTramitesServicios={handleUpdateDigitalesTramitesServicios}
+          allowedCodes={allowedCodes}
         />
       )}
 
@@ -373,6 +530,7 @@ export const Eje1MediosInstrumentoCapture: React.FC<Eje1MediosInstrumentoCapture
           onChangeCreadoresAliados={handleUpdateRedesCreadoresAliados}
           onChangeCanalesActivos={handleUpdateRedesCanalesActivos}
           onChangeEngagementPorContenido={handleUpdateRedesEngagementPorContenido}
+          allowedCodes={allowedCodes}
         />
       )}
 

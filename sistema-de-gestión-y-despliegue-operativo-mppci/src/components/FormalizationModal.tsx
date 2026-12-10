@@ -10,7 +10,8 @@ import {
   Sparkles,
   KeyRound,
   Eye,
-  EyeOff
+  EyeOff,
+  User
 } from 'lucide-react';
 import { UserAccount } from '../types';
 import { PhotoCaptureModal } from './PhotoCaptureModal';
@@ -18,6 +19,7 @@ import { PhotoCaptureModal } from './PhotoCaptureModal';
 interface FormalizationModalProps {
   isOpen: boolean;
   user: UserAccount;
+  requireIdentityData?: boolean;
   onCompleted: (updatedUser: UserAccount, token?: string) => void;
   onCancel?: () => void;
 }
@@ -25,12 +27,24 @@ interface FormalizationModalProps {
 export const FormalizationModal: React.FC<FormalizationModalProps> = ({
   isOpen,
   user,
+  requireIdentityData = false,
   onCompleted,
   onCancel
 }) => {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [photoUrl, setPhotoUrl] = useState<string>(user.fotoPerfilUrl || '');
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
+
+  // Datos faltantes de la ficha institucional (cédula, teléfono, cargo).
+  const placeholderCedula = String(user.cedula || '').toUpperCase().startsWith('PENDIENTE-');
+  const [cedula, setCedula] = useState<string>(
+    requireIdentityData || placeholderCedula ? '' : user.cedula || ''
+  );
+  const [telefono, setTelefono] = useState<string>(
+    user.telefono && String(user.telefono).toUpperCase() !== 'PENDIENTE' ? user.telefono : ''
+  );
+  const [cargo, setCargo] = useState<string>(user.cargo || '');
+  const [dependencia, setDependencia] = useState<string>(user.dependencia || '');
   
   // Password state
   const [password, setPassword] = useState('');
@@ -69,8 +83,8 @@ export const FormalizationModal: React.FC<FormalizationModalProps> = ({
   // Medidor simple de fortaleza de contraseña
   useEffect(() => {
     let score = 0;
-    if (password.length >= 6) score += 25;
     if (password.length >= 10) score += 25;
+    if (password.length >= 14) score += 25;
     if (/[0-9]/.test(password)) score += 25;
     if (/[^A-Za-z0-9]/.test(password)) score += 25;
     setPasswordStrength(score);
@@ -86,8 +100,27 @@ export const FormalizationModal: React.FC<FormalizationModalProps> = ({
       return;
     }
 
-    if (password.length < 6) {
-      setErrorMsg('La contraseña institucional debe contener al menos 6 caracteres.');
+    if (requireIdentityData || placeholderCedula) {
+      const cleanCedula = cedula.trim().toUpperCase();
+      if (!cleanCedula) {
+        setErrorMsg('Debe ingresar su cédula de identidad para completar la formalización.');
+        setStep(1);
+        return;
+      }
+      if (!/^[VE]?-?\d{6,10}$/.test(cleanCedula)) {
+        setErrorMsg('La cédula debe tener el formato V-12345678 o E-12345678.');
+        setStep(1);
+        return;
+      }
+      if (!telefono.trim()) {
+        setErrorMsg('Debe ingresar su teléfono de contacto para completar la formalización.');
+        setStep(1);
+        return;
+      }
+    }
+
+    if (password.length < 10) {
+      setErrorMsg('La contraseña institucional debe contener al menos 10 caracteres.');
       setStep(2);
       return;
     }
@@ -103,40 +136,43 @@ export const FormalizationModal: React.FC<FormalizationModalProps> = ({
     try {
       const response = await fetch('/api/v1/auth/formalize', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json'
+        },
         body: JSON.stringify({
           userId: user.id,
           password,
           fotoPerfilUrl: photoUrl,
           boundDeviceId: deviceId,
-          boundDeviceNombre: deviceName
+          boundDeviceNombre: deviceName,
+          ...(cedula.trim() ? { cedula: cedula.trim() } : {}),
+          ...(telefono.trim() ? { telefono: telefono.trim() } : {}),
+          ...(cargo.trim() ? { cargo: cargo.trim() } : {}),
+          ...(dependencia.trim() ? { dependencia: dependencia.trim() } : {})
         })
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
-      if (response.ok && data.success && data.user) {
-        if (data.token) {
-          localStorage.setItem('sgdo_auth_token', data.token);
+      if (!response.ok || !data.success || !data.user) {
+        setIsLoading(false);
+        const message = data.error || data.message || 'Ocurrió un error al formalizar su cuenta institucional.';
+        setErrorMsg(message);
+        if (/cédula|cedula|teléfono|telefono/i.test(message)) {
+          setStep(1);
         }
-        setIsLoading(false);
-        onCompleted(data.user, data.token);
-      } else {
-        setIsLoading(false);
-        setErrorMsg(data.error || 'Ocurrió un error al formalizar su cuenta institucional.');
+        return;
       }
-    } catch {
-      // Fallback local en caso de estar offline
+
+      // La sesión definitiva se establece mediante cookie HttpOnly.
       setIsLoading(false);
-      const updatedMockUser: UserAccount = {
-        ...user,
-        estatusEnrolamiento: 'ENROLADO',
-        fotoPerfilUrl: photoUrl,
-        boundDeviceId: deviceId,
-        boundDeviceNombre: deviceName,
-        fechaEnrolamiento: new Date().toISOString()
-      };
-      onCompleted(updatedMockUser);
+      onCompleted(data.user, data.token);
+    } catch {
+      setIsLoading(false);
+      setErrorMsg(
+        'No se pudo contactar al servidor institucional. La formalización no se completó y no se habilitó ningún acceso local.'
+      );
     }
   };
 
@@ -231,9 +267,83 @@ export const FormalizationModal: React.FC<FormalizationModalProps> = ({
             </div>
           )}
 
-          {/* PASO 1: FOTO OFICIAL */}
+          {/* PASO 1: DATOS FALTANTES Y FOTO OFICIAL */}
           {step === 1 && (
             <div className="space-y-4 text-center">
+              {requireIdentityData && (
+                <div className="text-left p-3.5 bg-slate-950 border border-slate-800 rounded-xl space-y-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-white flex items-center gap-1.5">
+                      <User className="w-4 h-4 text-blue-400" />
+                      <span>Datos faltantes de su ficha institucional</span>
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Complete la información que no fue suministrada en la precarga. La cédula reemplazará el identificador provisional.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="formalization-cedula" className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Cédula de Identidad *
+                      </label>
+                      <input
+                        id="formalization-cedula"
+                        type="text"
+                        value={cedula}
+                        onChange={(event) => setCedula(event.target.value.toUpperCase())}
+                        placeholder="V-12345678"
+                        autoComplete="off"
+                        className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-sm font-mono text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="formalization-telefono" className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Teléfono de Contacto *
+                      </label>
+                      <input
+                        id="formalization-telefono"
+                        type="tel"
+                        value={telefono}
+                        onChange={(event) => setTelefono(event.target.value)}
+                        placeholder="+58 412 0000000"
+                        autoComplete="tel"
+                        className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="formalization-cargo" className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Cargo Institucional
+                      </label>
+                      <input
+                        id="formalization-cargo"
+                        type="text"
+                        value={cargo}
+                        onChange={(event) => setCargo(event.target.value)}
+                        className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="formalization-dependencia" className="block text-[11px] font-semibold text-slate-300 mb-1">
+                        Dependencia
+                      </label>
+                      <input
+                        id="formalization-dependencia"
+                        type="text"
+                        value={dependencia}
+                        onChange={(event) => setDependencia(event.target.value)}
+                        className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="relative w-28 h-28 mx-auto">
                 <div className="w-full h-full rounded-full overflow-hidden border-2 border-slate-700 bg-slate-800 flex items-center justify-center shadow-lg">
                   {photoUrl ? (
@@ -271,6 +381,20 @@ export const FormalizationModal: React.FC<FormalizationModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    if (requireIdentityData || placeholderCedula) {
+                      if (!cedula.trim()) {
+                        setErrorMsg('Debe ingresar su cédula de identidad antes de avanzar.');
+                        return;
+                      }
+                      if (!/^[VE]?-?\d{6,10}$/.test(cedula.trim().toUpperCase())) {
+                        setErrorMsg('La cédula debe tener el formato V-12345678 o E-12345678.');
+                        return;
+                      }
+                      if (!telefono.trim()) {
+                        setErrorMsg('Debe ingresar su teléfono de contacto antes de avanzar.');
+                        return;
+                      }
+                    }
                     if (!photoUrl) {
                       setErrorMsg('Debe cargar su fotografía oficial antes de avanzar.');
                       return;
@@ -309,7 +433,7 @@ export const FormalizationModal: React.FC<FormalizationModalProps> = ({
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Mínimo 6 caracteres alfanuméricos..."
+                    placeholder="Mínimo 10 caracteres alfanuméricos..."
                     className="w-full pl-3.5 pr-10 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm font-medium text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 font-mono"
                     required
                   />
@@ -368,8 +492,8 @@ export const FormalizationModal: React.FC<FormalizationModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    if (password.length < 6) {
-                      setErrorMsg('La contraseña debe tener mínimo 6 caracteres.');
+                    if (password.length < 10) {
+                      setErrorMsg('La contraseña debe tener mínimo 10 caracteres.');
                       return;
                     }
                     if (password !== confirmPassword) {

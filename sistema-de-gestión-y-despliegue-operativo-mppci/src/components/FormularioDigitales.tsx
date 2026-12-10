@@ -276,7 +276,7 @@ export const FormularioDigitales: React.FC<FormularioDigitalesProps> = ({
     report?.control?.ente || 'Portal MinCI / AVN'
   );
   const [responsableCarga, setResponsableCarga] = useState<string>(
-    currentUser?.nombre || report?.control?.responsable || 'Lic. Mariana Gómez'
+    currentUser?.nombre || report?.control?.responsable || 'Lic. Mariana Demo'
   );
   const [cedulaResponsable, setCedulaResponsable] = useState<string>(
     currentUser?.cedula || report?.control?.cedula || 'V-16.782.419'

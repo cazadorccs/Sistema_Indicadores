@@ -147,9 +147,9 @@ export async function syncOfflineDraftsWithBackend(): Promise<{ synced: number; 
     try {
       const response = await fetch('/api/v1/captura/guardar', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('sgdo_auth_token') || ''}`
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify({
           semana: draft.semana,
@@ -164,6 +164,11 @@ export async function syncOfflineDraftsWithBackend(): Promise<{ synced: number; 
       if (response.ok) {
         await deleteOfflineDraft(draft.id);
         synced++;
+      } else if (response.status === 401 || response.status === 403) {
+        // La sesión dejó de ser válida: conservar el borrador para reintentar
+        // cuando el funcionario vuelva a autenticarse.
+        errors++;
+        break;
       } else {
         errors++;
       }

@@ -432,7 +432,7 @@ export const FormularioRadios: React.FC<FormularioRadiosProps> = ({
       : (currentUser?.enteAdscrito || 'Radio Nacional de Venezuela (RNV)')
   );
   const [responsableCarga, setResponsableCarga] = useState<string>(
-    currentUser ? `${currentUser.nombre} ${currentUser.apellido}` : 'Ing. Carlos Mendoza (Gerente Técnico & Operaciones RNV)'
+    currentUser ? `${currentUser.nombre} ${currentUser.apellido}` : 'Responsable RNV'
   );
   const [cedulaResponsable, setCedulaResponsable] = useState<string>(
     currentUser?.cedula || 'V-11948203'

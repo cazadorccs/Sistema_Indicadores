@@ -234,8 +234,6 @@ export interface ExecutiveCLevelDashboardData {
     fechaCorte: string;
     semanaEpidemiologica: number;
     estadoGeneralSemaforo: 'VERDE' | 'AMARILLO' | 'ROJO';
-    sintesisIA: string;
-    recomendacionPrioritaria: string;
   };
   macroIndicadores: MacroIndicadorCLevel[];
   alertasDirectasPresidencia: {

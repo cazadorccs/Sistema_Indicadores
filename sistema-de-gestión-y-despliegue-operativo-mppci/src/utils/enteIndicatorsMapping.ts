@@ -224,71 +224,215 @@ export function parseIndicatorVariables(indicator: ScicIndicator): IndicatorPars
   ];
 }
 
+export interface EnteTemplateControl {
+  semanaEpidemiologica?: number | string;
+  fechaReporte?: string;
+  periodoDesde?: string;
+  periodoHasta?: string;
+  responsableEnte?: string;
+  cedulaIdentidad?: string;
+  correo?: string;
+  regionLocalidad?: string;
+}
+
+export interface IndicatorDataTypeInfo {
+  tipo: string;
+  rango: string;
+  esPorcentaje: boolean;
+}
+
 /**
- * Genera y descarga un archivo Excel (.xlsx) oficial parametrizado exclusivamente para un Ente
+ * Inferencia del tipo de dato esperado para una celda del indicador.
+ * Se usa para mostrar una guía en la plantilla y validar la importación.
  */
-export function downloadEnteExcelTemplate(
+export function inferIndicatorDataType(indicator: ScicIndicator): IndicatorDataTypeInfo {
+  const text = `${indicator.nombre} ${indicator.formula} ${indicator.variables}`.toLowerCase();
+  const formula = indicator.formula || '';
+
+  const isPercentage =
+    text.includes('%') ||
+    text.includes('porcentaje') ||
+    text.includes('tasa de') ||
+    /\/\s*[^)]*\*\s*100/.test(formula);
+
+  if (isPercentage) {
+    return { tipo: 'Porcentaje', rango: '0 a 100', esPorcentaje: true };
+  }
+
+  if (text.includes('rating') || text.includes('puntos')) {
+    return { tipo: 'Decimal', rango: 'Mayor o igual a 0', esPorcentaje: false };
+  }
+
+  if (text.includes('índice') || text.includes('indice') || text.includes('ratio')) {
+    return { tipo: 'Decimal', rango: 'Mayor o igual a 0', esPorcentaje: false };
+  }
+
+  if (text.includes('horas') || text.includes('minutos') || text.includes('tiempo')) {
+    return { tipo: 'Numérico', rango: 'Mayor o igual a 0', esPorcentaje: false };
+  }
+
+  return { tipo: 'Entero', rango: 'Mayor o igual a 0', esPorcentaje: false };
+}
+
+export type TemplateValidationKind = 'percentage' | 'integer' | 'decimal';
+
+export interface EnteTemplateData {
+  instructionRows: Array<[number, string]>;
+  controlRows: Array<[string, string | number, string]>;
+  indicatorHeaders: string[];
+  indicatorRows: Array<Array<string | number>>;
+  rowValidations: TemplateValidationKind[];
+  ejes: string[];
+  semana: number | string;
+}
+
+/**
+ * Construye los datos de la plantilla oficial de un ente. Se reutiliza tanto
+ * para el libro `.xlsx` como para el generador con validaciones de celda.
+ */
+export function buildEnteExcelTemplateData(
   ente: EnteInfo,
   indicators: ScicIndicator[],
-  semana: number
-) {
+  control: EnteTemplateControl = {},
+  currentValues: Record<string, number | string> = {}
+): EnteTemplateData {
+  const ejes = Array.from(new Set(indicators.map(ind => ind.eje))).sort();
+  const semana = control.semanaEpidemiologica ?? 36;
+  const hoy = control.fechaReporte || new Date().toISOString().split('T')[0];
+
+  const instructionRows: Array<[number, string]> = [
+    [1, `Este libro corresponde al ente ${ente.nombre} (${ente.id}).`],
+    [2, `Contiene ${indicators.length} indicadores oficiales del checklist del ente, organizados en la hoja Indicadores_Operativos.`],
+    [3, `Eje(s) incluido(s): ${ejes.join(', ') || 'Sin eje definido'}. Solo debe cargar los indicadores de este ente.`],
+    [4, 'Diligencie únicamente las columnas "Valor Logrado / Reportado", "Meta Semanal" y "Observaciones".'],
+    [5, 'No modifique las columnas Código, Indicador, Eje, Frecuencia, Dimensión, Fórmula, Variables, Tipo de dato ni Rango válido.'],
+    [6, 'No agregue, elimine ni reordene filas. No cambie los nombres de las hojas.'],
+    [7, 'Para porcentajes escriba un número entre 0 y 100, sin el símbolo % (ejemplo: 98,5).'],
+    [8, 'Para enteros escriba números sin decimales. Para el resto use números sin separadores de miles.'],
+    [9, 'Si un indicador no aplica en la semana, deje la celda vacía; no elimine la fila.'],
+    [10, 'Guarde el archivo como .xlsx o .csv y súbalo al módulo "Carga Masiva Excel / CSV".'],
+    [11, 'Las celdas de valor y meta tienen validación de Excel. El sistema también valida al importar y no aplicará filas con errores.']
+  ];
+
+  const controlRows: Array<[string, string | number, string]> = [
+    ['Ente Adscrito', ente.nombre, 'No modificar: corresponde a su ente.'],
+    ['Código del Ente', ente.id, 'Identificador interno. No modificar.'],
+    ['Siglas Institucionales', ente.siglas, 'Siglas oficiales del ente.'],
+    ['Semana Epidemiológica', semana, 'Número entero de 1 a 53.'],
+    ['Fecha de Reporte (AAAA-MM-DD)', hoy, 'Formato AAAA-MM-DD.'],
+    ['Periodo Desde (AAAA-MM-DD)', control.periodoDesde || '', 'Fecha de inicio del corte.'],
+    ['Periodo Hasta (AAAA-MM-DD)', control.periodoHasta || '', 'Fecha de cierre del corte.'],
+    ['Responsable del Ente', control.responsableEnte || ente.director || '', 'Nombre y apellido del responsable de la carga.'],
+    ['Cédula de Identidad', control.cedulaIdentidad || ente.cedula || '', 'Formato V-######## o E-########.'],
+    ['Correo Electrónico', control.correo || ente.email || '', 'Correo institucional del responsable.'],
+    ['Región / Localidad', control.regionLocalidad || ente.region || '', 'Sede operativa del reporte.'],
+    ['Eje(s) Incluido(s)', ejes.join(', '), 'Ejes del checklist del ente.'],
+    ['Total de Indicadores', indicators.length, 'Cantidad de filas esperadas en Indicadores_Operativos.']
+  ];
+
+  const indicatorHeaders = [
+    'Código',
+    'Indicador',
+    'Eje',
+    'Frecuencia',
+    'Dimensión',
+    'Fórmula',
+    'Variables',
+    'Tipo de dato',
+    'Rango válido',
+    'Valor Logrado / Reportado',
+    'Meta Semanal',
+    'Observaciones'
+  ];
+
+  const rowValidations: TemplateValidationKind[] = [];
+
+  const indicatorRows = indicators.map(ind => {
+    const dataType = inferIndicatorDataType(ind);
+    const validation: TemplateValidationKind = dataType.esPorcentaje
+      ? 'percentage'
+      : dataType.tipo === 'Entero'
+        ? 'integer'
+        : 'decimal';
+
+    rowValidations.push(validation);
+
+    return [
+      ind.codigo,
+      ind.nombre,
+      ind.eje,
+      ind.frecuencia,
+      ind.dimension,
+      ind.formula,
+      ind.variables,
+      dataType.tipo,
+      dataType.rango,
+      currentValues[ind.codigo] ?? '',
+      '',
+      ''
+    ];
+  });
+
+  return {
+    instructionRows,
+    controlRows,
+    indicatorHeaders,
+    indicatorRows,
+    rowValidations,
+    ejes,
+    semana
+  };
+}
+
+/**
+ * Construye el libro oficial de plantilla para un ente, con el orden:
+ * Instrucciones_Uso → Variables_Control → Indicadores_Operativos.
+ */
+export function buildEnteExcelTemplateWorkbook(
+  ente: EnteInfo,
+  indicators: ScicIndicator[],
+  control: EnteTemplateControl = {},
+  currentValues: Record<string, number | string> = {}
+): XLSX.WorkBook {
+  const data = buildEnteExcelTemplateData(ente, indicators, control, currentValues);
   const wb = XLSX.utils.book_new();
 
-  // 1. Hoja de Indicadores Parametrizados
-  const rowsIndicadores = indicators.map(ind => ({
-    'Código Oficial': ind.codigo,
-    'Nombre del Indicador': ind.nombre,
-    'Frecuencia Exigida': ind.frecuencia,
-    'Eje SCIC': ind.eje,
-    'Dimensión': ind.dimension,
-    'Fórmula Oficial': ind.formula,
-    'Variables Requeridas': ind.variables,
-    'Meta Semanal Planificada': '',
-    'Valor Logrado / Capturado': '',
-    'Unidad': (ind as any).unidad || 'Unidades',
-    'Observaciones Técnicas': ''
-  }));
+  const wsInstrucciones = XLSX.utils.aoa_to_sheet([
+    ['Paso', 'Instrucción'],
+    ...data.instructionRows
+  ]);
+  wsInstrucciones['!cols'] = [{ wch: 8 }, { wch: 105 }];
+  XLSX.utils.book_append_sheet(wb, wsInstrucciones, 'Instrucciones_Uso');
 
-  const wsIndicadores = XLSX.utils.json_to_sheet(rowsIndicadores);
-  wsIndicadores['!cols'] = [
-    { wch: 14 }, // Código
-    { wch: 38 }, // Nombre
-    { wch: 16 }, // Frecuencia
-    { wch: 12 }, // Eje
-    { wch: 22 }, // Dimensión
-    { wch: 24 }, // Fórmula
-    { wch: 45 }, // Variables
-    { wch: 18 }, // Meta
-    { wch: 20 }, // Logrado
-    { wch: 12 }, // Unidad
-    { wch: 40 }  // Observaciones
-  ];
-
-  XLSX.utils.book_append_sheet(wb, wsIndicadores, 'Indicadores_SCIC');
-
-  // 2. Hoja de Variables de Control
-  const rowsControl = [
-    { 'Parámetro': 'Ente Adscrito', 'Valor': ente.nombre, 'Código Ente': ente.id },
-    { 'Parámetro': 'Siglas Institucionales', 'Valor': ente.siglas, 'Código Ente': ente.id },
-    { 'Parámetro': 'Semana Epidemiológica', 'Valor': semana, 'Código Ente': '' },
-    { 'Parámetro': 'Responsable de Carga', 'Valor': ente.director, 'Código Ente': '' },
-    { 'Parámetro': 'Cédula de Identidad', 'Valor': ente.cedula, 'Código Ente': '' },
-    { 'Parámetro': 'Correo Electrónico', 'Valor': ente.email, 'Código Ente': '' },
-    { 'Parámetro': 'Región / Sede', 'Valor': ente.region, 'Código Ente': '' },
-    { 'Parámetro': 'Normativa Aplicable', 'Valor': 'SCIC • Vicepresidencia Sectorial de Comunicación y Cultura (VSCC)', 'Código Ente': '' },
-    { 'Parámetro': 'Corte Semanal Obligatorio', 'Valor': 'Domingo a Sábado (Entrega Lunes 10:00 AM)', 'Código Ente': '' }
-  ];
-
-  const wsControl = XLSX.utils.json_to_sheet(rowsControl);
-  wsControl['!cols'] = [
-    { wch: 28 },
-    { wch: 45 },
-    { wch: 16 }
-  ];
-
+  const wsControl = XLSX.utils.aoa_to_sheet([
+    ['Parámetro', 'Valor', 'Instrucción'],
+    ...data.controlRows
+  ]);
+  wsControl['!cols'] = [{ wch: 32 }, { wch: 48 }, { wch: 55 }];
   XLSX.utils.book_append_sheet(wb, wsControl, 'Variables_Control');
 
-  // 3. Descargar archivo
-  const fileName = `PLANTILLA_SCIC_${ente.siglas.replace(/[^A-Za-z0-9_-]/g, '_')}_SEM${semana}.xlsx`;
-  XLSX.writeFile(wb, fileName);
+  const wsIndicadores = XLSX.utils.aoa_to_sheet([
+    data.indicatorHeaders,
+    ...data.indicatorRows
+  ]);
+  wsIndicadores['!cols'] = [
+    { wch: 12 },
+    { wch: 40 },
+    { wch: 10 },
+    { wch: 12 },
+    { wch: 22 },
+    { wch: 26 },
+    { wch: 26 },
+    { wch: 14 },
+    { wch: 18 },
+    { wch: 22 },
+    { wch: 14 },
+    { wch: 38 }
+  ];
+  wsIndicadores['!autofilter'] = {
+    ref: `A1:L${Math.max(data.indicatorRows.length + 1, 2)}`
+  };
+  XLSX.utils.book_append_sheet(wb, wsIndicadores, 'Indicadores_Operativos');
+
+  return wb;
 }

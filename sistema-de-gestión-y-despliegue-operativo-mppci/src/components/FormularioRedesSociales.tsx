@@ -508,7 +508,7 @@ export const FormularioRedesSociales: React.FC<FormularioRedesSocialesProps> = (
     report?.control?.ente || 'Dirección General de Redes Sociales / MIPPCI'
   );
   const [responsableCarga, setResponsableCarga] = useState<string>(
-    currentUser?.nombre || report?.control?.responsable || 'Lic. Alejandro Silva'
+    currentUser?.nombre || report?.control?.responsable || 'Lic. Operador YVKE'
   );
   const [cedulaResponsable, setCedulaResponsable] = useState<string>(
     currentUser?.cedula || report?.control?.cedula || 'V-18.492.301'

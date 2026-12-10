@@ -47,7 +47,6 @@ interface VenezuelaLeafletMapProps {
   criticalTowers: CriticalTowerStatus[];
   opinionAlerts: OpinionMatrixAlert[];
   onSelectMunicipality?: (muni: MunicipalityData) => void;
-  onOpenCounterNarrative?: (alert: OpinionMatrixAlert) => void;
   systemConfig?: SystemConfiguration;
 }
 
@@ -92,7 +91,6 @@ export const VenezuelaLeafletMap: React.FC<VenezuelaLeafletMapProps> = ({
   criticalTowers = [],
   opinionAlerts = [],
   onSelectMunicipality,
-  onOpenCounterNarrative,
   systemConfig: propSystemConfig
 }) => {
   const activeConfig = propSystemConfig || SYSTEM_CONFIG;
@@ -176,7 +174,7 @@ export const VenezuelaLeafletMap: React.FC<VenezuelaLeafletMapProps> = ({
     towers: true,
     coverageRadius: true,
     alerts: true,
-    municipalities: true,
+    municipalities: false,
     networkHeatmap: false
   });
 
@@ -954,38 +952,12 @@ export const VenezuelaLeafletMap: React.FC<VenezuelaLeafletMapProps> = ({
           <div style="font-size:11px;color:#64748b;margin-bottom:8px;">
             Área: <b>${affectedStateLabel}</b> | Alcance: <b style="color:#ef4444;">${estimatedReach.toLocaleString()} usuarios</b>
           </div>
-          <button
-            id="btn-alert-action-${alert.id}"
-            style="
-              width: 100%;
-              background: #2563eb;
-              color: white;
-              border: none;
-              padding: 6px 10px;
-              border-radius: 6px;
-              font-size: 11px;
-              font-weight: 600;
-              cursor: pointer;
-            "
-          >
-            ⚡ Desplegar Contranarrativa IA
-          </button>
         </div>
       `);
 
-      marker.on('popupopen', () => {
-        const btn = document.getElementById(`btn-alert-action-${alert.id}`);
-        if (btn && onOpenCounterNarrative) {
-          btn.onclick = () => {
-            onOpenCounterNarrative(alert);
-            marker.closePopup();
-          };
-        }
-      });
-
       alertsGroup.addLayer(marker);
     });
-  }, [activeLayers.alerts, opinionAlerts, onOpenCounterNarrative]);
+  }, [activeLayers.alerts, opinionAlerts]);
 
   // Render Municipalities Markers
   useEffect(() => {
@@ -1609,7 +1581,6 @@ export const VenezuelaLeafletMap: React.FC<VenezuelaLeafletMapProps> = ({
               criticalTowers={criticalTowers}
               opinionAlerts={opinionAlerts}
               onSelectMunicipality={onSelectMunicipality}
-              onOpenCounterNarrative={onOpenCounterNarrative}
             />
           </div>
         )}

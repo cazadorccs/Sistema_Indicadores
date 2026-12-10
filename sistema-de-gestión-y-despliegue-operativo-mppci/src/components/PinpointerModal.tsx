@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { SCIC_INDICATORS_DATA, ScicIndicator } from '../data/scicIndicators';
 import { IndicatorModule } from '../types';
+import { SPECIALIZED_DASHBOARD_MODULES } from '../utils/operationalStages';
 
 export interface SearchItem {
   id: string;
@@ -30,12 +31,14 @@ export interface SearchItem {
 interface PinpointerModalProps {
   isOpen: boolean;
   onClose: () => void;
+  canAccessSpecialized?: boolean;
   onNavigate: (module: IndicatorModule, extraParams?: { indicadorCodigo?: string; enteId?: string }) => void;
 }
 
 export const PinpointerModal: React.FC<PinpointerModalProps> = ({
   isOpen,
   onClose,
+  canAccessSpecialized = false,
   onNavigate
 }) => {
   const [query, setQuery] = useState('');
@@ -52,7 +55,7 @@ export const PinpointerModal: React.FC<PinpointerModalProps> = ({
         id: 'tab-clevel',
         tipo: 'TABLERO',
         titulo: 'Tablero C-Level Presidencial',
-        subtitulo: '8 Macro-indicadores ejecutivos, diagnóstico con IA y refrendo ministerial SHA-256',
+        subtitulo: '8 Macro-indicadores ejecutivos, revisión ejecutiva y refrendo ministerial SHA-256',
         codigo: 'C-LEVEL',
         moduloDestino: 'DASHBOARD_EXECUTIVE_CLEVEL',
         icono: BarChart3,
@@ -121,13 +124,24 @@ export const PinpointerModal: React.FC<PinpointerModalProps> = ({
       {
         id: 'mod-captura-ente',
         tipo: 'MODULO',
-        titulo: 'Planilla de Captura Parametrizada por Ente',
-        subtitulo: 'Formulario semanal oficial para directores de operaciones y salas de entes',
+        titulo: 'Formularios Oficiales de Captura',
+        subtitulo: 'Captura de indicadores de gestión y despliegue operativo según el checklist del ente',
         codigo: 'CAPTURA',
         moduloDestino: 'CAPTURA',
         icono: Building2,
         categoriaColor: 'bg-emerald-500/10 text-emerald-700 border-emerald-200',
         tags: ['carga', 'formulario', 'captura', 'semanal', 'reporte', 'planilla']
+      },
+      {
+        id: 'mod-cumplimiento-scic',
+        tipo: 'MODULO',
+        titulo: 'Cumplimiento por Frecuencia SCIC',
+        subtitulo: 'Indicadores diarios, semanales, mensuales y estratégicos del catálogo oficial',
+        codigo: 'CUMPLIMIENTO',
+        moduloDestino: 'CUMPLIMIENTO_SCIC',
+        icono: BarChart3,
+        categoriaColor: 'bg-sky-500/10 text-sky-700 border-sky-200',
+        tags: ['cumplimiento', 'frecuencia', 'diaria', 'semanal', 'mensual', 'estrategico', 'scic']
       },
       {
         id: 'mod-checklists',
@@ -207,21 +221,27 @@ export const PinpointerModal: React.FC<PinpointerModalProps> = ({
 
   // 2. Filtrado instantáneo por prefijo y palabras clave (< 1ms)
   const filteredResults = useMemo(() => {
+    const visibleIndex = searchableIndex.filter(
+      item =>
+        canAccessSpecialized ||
+        !SPECIALIZED_DASHBOARD_MODULES.includes(item.moduloDestino)
+    );
+
     const q = query.trim().toLowerCase();
     if (!q) {
       // Si la consulta está vacía, mostrar tableros y módulos principales
-      return searchableIndex.filter(i => i.tipo === 'TABLERO' || i.tipo === 'MODULO').slice(0, 8);
+      return visibleIndex.filter(i => i.tipo === 'TABLERO' || i.tipo === 'MODULO').slice(0, 8);
     }
 
     const tokens = q.split(/\s+/).filter(Boolean);
 
-    return searchableIndex
+    return visibleIndex
       .filter(item => {
         const fullSearchable = `${item.codigo || ''} ${item.titulo} ${item.subtitulo} ${item.tags.join(' ')}`.toLowerCase();
         return tokens.every(token => fullSearchable.includes(token));
       })
       .slice(0, 15);
-  }, [searchableIndex, query]);
+  }, [searchableIndex, query, canAccessSpecialized]);
 
   // Manejo de foco automático al abrir
   useEffect(() => {

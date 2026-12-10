@@ -8,9 +8,9 @@ import {
   FileEdit, 
   FileCheck2, 
   Bell, 
-  Award, 
-  Sparkles, 
+  Award,
   Activity,
+  Clock,
   Menu,
   X,
   ChevronDown,
@@ -41,6 +41,8 @@ import { PinpointerModal } from './components/PinpointerModal';
 import { syncOfflineDraftsWithBackend } from './utils/offlineStore';
 
 import { ExecutiveDashboard } from './components/ExecutiveDashboard';
+import { FrequencyComplianceBoard } from './components/FrequencyComplianceBoard';
+import { OperationalStageNav } from './components/OperationalStageNav';
 import { DataCaptureModule } from './components/DataCaptureModule';
 import { ModuleMedios } from './components/ModuleMedios';
 import { ModulePlataformas } from './components/ModulePlataformas';
@@ -48,8 +50,6 @@ import { ModuleGestionCom } from './components/ModuleGestionCom';
 import { ModuleMIPCCI } from './components/ModuleMIPCCI';
 import { AuditRaciTracker } from './components/AuditRaciTracker';
 import { AlertsNotificationCenter } from './components/AlertsNotificationCenter';
-import { CounterNarrativeModal } from './components/CounterNarrativeModal';
-import { AIStrategicBriefModal } from './components/AIStrategicBriefModal';
 import { BoletinEjecutivoModal } from './components/BoletinEjecutivoModal';
 import { InternationalStandardsModal } from './components/InternationalStandardsModal';
 import { UserManagementPanel } from './components/UserManagementPanel';
@@ -96,11 +96,20 @@ import {
   isUserAuthorizedForCaptureModule, 
   getAuthorizedCaptureModules 
 } from './utils/capturePermissions';
+import {
+  OPERATIONAL_STAGE_DEFINITIONS,
+  SPECIALIZED_DASHBOARD_MODULES,
+  canAccessOperationalStage,
+  canAccessSpecializedDashboards,
+  getActiveOperationalStage,
+  getDefaultModuleForUser
+} from './utils/operationalStages';
 
 export default function App() {
-  const [activeModule, setActiveModule] = useState<IndicatorModule>('DASHBOARD_EXECUTIVE_CLEVEL');
+  const [activeModule, setActiveModule] = useState<IndicatorModule>('DASHBOARD');
   const [currentRole, setCurrentRole] = useState<RACIRole>('MAXIMA_AUTORIDAD');
-  const [currentUser, setCurrentUser] = useState<UserAccount | null>(INITIAL_USERS[0]); // Lic. Gabriel Morales (VTV - Responsable RACI R)
+  const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [report, setReport] = useState<FullWeeklyReport>(INITIAL_REPORT_DATA);
   const [criticalTowers, setCriticalTowers] = useState<CriticalTowerStatus[]>(CRITICAL_TOWERS);
   const [opinionAlerts, setOpinionAlerts] = useState<OpinionMatrixAlert[]>(OPINION_MATRIX_ALERTS);
@@ -112,9 +121,6 @@ export default function App() {
   const [simulatedUser, setSimulatedUser] = useState<UserAccount | null>(null);
 
   // Modals
-  const [selectedAlertForAI, setSelectedAlertForAI] = useState<OpinionMatrixAlert | null>(null);
-  const [isCounterNarrativeOpen, setIsCounterNarrativeOpen] = useState(false);
-  const [isAIStrategicBriefOpen, setIsAIStrategicBriefOpen] = useState(false);
   const [isBoletinEjecutivoOpen, setIsBoletinEjecutivoOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isStandardsOpen, setIsStandardsOpen] = useState(false);
@@ -125,6 +131,47 @@ export default function App() {
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [systemConfig, setSystemConfig] = useState<SystemConfiguration>(getStoredSystemConfig());
   const [toastNotification, setToastNotification] = useState<string | null>(null);
+
+  // Restauración de sesión: nunca se asume autenticación por tener un usuario demo.
+  useEffect(() => {
+    let cancelled = false;
+
+    const restoreSession = async () => {
+      try {
+        const response = await fetch('/api/v1/auth/session', {
+          credentials: 'same-origin'
+        });
+        const data = await response.json();
+
+        if (!response.ok || !data.success || !data.user) {
+          if (!cancelled) {
+            setCurrentUser(null);
+            setCurrentRole('MAXIMA_AUTORIDAD');
+          }
+          return;
+        }
+
+        if (!cancelled) {
+          setCurrentUser(data.user);
+          setCurrentRole(data.user.raciRole);
+          setActiveModule(getDefaultModuleForUser(data.user));
+        }
+      } catch {
+        // Sin servidor no se puede validar una sesión; no se autentica offline.
+        if (!cancelled) {
+          setCurrentUser(null);
+          setCurrentRole('MAXIMA_AUTORIDAD');
+        }
+      } finally {
+        if (!cancelled) setAuthLoading(false);
+      }
+    };
+
+    restoreSession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Atajo de teclado global Ctrl+K / Cmd+K para Pinpointer Soberano
   useEffect(() => {
@@ -168,6 +215,8 @@ export default function App() {
 
   // Sincronización continua de la base centralizada para los 5 tableros especializados
   useEffect(() => {
+    if (!currentUser) return;
+
     let isCancelled = false;
     const syncCentralDashboards = async () => {
       try {
@@ -192,7 +241,7 @@ export default function App() {
     return () => {
       isCancelled = true;
     };
-  }, [report, criticalTowers, opinionAlerts]);
+  }, [report, criticalTowers, opinionAlerts, currentUser]);
 
   // Handle Reset to Zero
   const handleConfirmResetToZero = () => {
@@ -273,18 +322,10 @@ export default function App() {
   const handleSimulateUserView = (user: UserAccount | null) => {
     setSimulatedUser(user);
     if (user) {
-      const defaultMod: IndicatorModule = 
-        user.rolSistema === 'SALA_OPERATIVA_ENTE'
-          ? 'CAPTURA'
-          : user.permisosModulos.includes('DASHBOARD_EXECUTIVE_CLEVEL')
-            ? 'DASHBOARD_EXECUTIVE_CLEVEL'
-            : user.permisosModulos.includes('DASHBOARD')
-              ? 'DASHBOARD'
-              : (user.permisosModulos[0] as IndicatorModule || 'CAPTURA');
-      setActiveModule(defaultMod);
+      setActiveModule(getDefaultModuleForUser(user));
       setToastNotification(`👁️ Vista simulada activada para ${user.nombre} ${user.apellido} (${user.enteAdscrito}). Módulos autorizados: ${user.permisosModulos.length}.`);
     } else {
-      setActiveModule('DASHBOARD_EXECUTIVE_CLEVEL');
+      setActiveModule('DASHBOARD');
       setToastNotification('Vista de Super Administrador restablecida. Visualizando todos los módulos.');
     }
     setTimeout(() => setToastNotification(null), 5000);
@@ -295,16 +336,7 @@ export default function App() {
     setSimulatedUser(null);
     setCurrentUser(user);
     setCurrentRole(user.raciRole);
-
-    const defaultModule: IndicatorModule = 
-      user.rolSistema === 'SALA_OPERATIVA_ENTE'
-        ? 'CAPTURA'
-        : user.permisosModulos.includes('DASHBOARD_EXECUTIVE_CLEVEL')
-          ? 'DASHBOARD_EXECUTIVE_CLEVEL'
-          : user.permisosModulos.includes('DASHBOARD')
-            ? 'DASHBOARD'
-            : (user.permisosModulos[0] as IndicatorModule || 'CAPTURA');
-    setActiveModule(defaultModule);
+    setActiveModule(getDefaultModuleForUser(user));
 
     // Register in immutable audit trail
     const loginLog: AuditLogEntry = {
@@ -322,6 +354,13 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    fetch('/api/v1/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin'
+    }).catch(() => {
+      // El cierre local debe completarse aunque el servidor no responda.
+    });
+
     if (currentUser) {
       const logoutLog: AuditLogEntry = {
         id: `AUD-LOGOUT-${Date.now().toString(36).toUpperCase()}`,
@@ -336,6 +375,7 @@ export default function App() {
       };
       setAuditLogs(prev => [logoutLog, ...prev]);
     }
+    setSimulatedUser(null);
     setCurrentUser(null);
     setActiveModule('LOGIN');
   };
@@ -389,39 +429,6 @@ export default function App() {
     setAuditLogs(prev => [signLog, ...prev]);
   };
 
-  // Handle Counter Narrative Modal
-  const handleOpenCounterNarrative = (alert: OpinionMatrixAlert) => {
-    setSelectedAlertForAI(alert);
-    setIsCounterNarrativeOpen(true);
-  };
-
-  const handleApplyCounterNarrative = (alertId: string, narrativeAction: string) => {
-    setOpinionAlerts(prev => prev.map(a => {
-      if (a.id === alertId) {
-        return {
-          ...a,
-          contraNarrativaSugerida: narrativeAction,
-          estado: 'EN_PROCESO'
-        };
-      }
-      return a;
-    }));
-
-    // Register in audit trail
-    const actionLog: AuditLogEntry = {
-      id: `AUD-AI-${Date.now().toString(36).toUpperCase()}`,
-      timestamp: new Date().toISOString(),
-      usuario: currentUser ? `${currentUser.nombre} ${currentUser.apellido}` : `Operador ${currentRole}`,
-      rol: currentRole,
-      accion: 'DESPLIEGUE_CONTRA_NARRATIVA_IA',
-      modulo: 'EJE_3_GESTION',
-      detalles: `Activación de vector de respuesta comunicacional para matriz ${alertId}`,
-      hash: generateIntegrityHash(report),
-      ip: '10.200.15.42'
-    };
-    setAuditLogs(prev => [actionLog, ...prev]);
-  };
-
   // Notification management
   const handleDismissNotification = (id: string) => {
     setNotifications(prev => prev.filter(n => n.id !== id));
@@ -462,16 +469,22 @@ export default function App() {
   };
 
   const SPECIALIZED_DASHBOARDS = [
-    { id: 'DASHBOARD_CIBERDEFENSA' as IndicatorModule, label: '1. Ciberdefensa', icon: ShieldAlert, badge: 'DA-01' },
-    { id: 'DASHBOARD_NOC' as IndicatorModule, label: '2. NOC / Redes', icon: Radio, badge: 'TDA/Ku' },
-    { id: 'DASHBOARD_DIGITAL' as IndicatorModule, label: '3. Digital & Audiencias', icon: Globe, badge: 'Reach' },
-    { id: 'DASHBOARD_OPERATIVIDAD' as IndicatorModule, label: '4. Medios & Pauta', icon: Tv, badge: 'Eje 1' },
-    { id: 'DASHBOARD_EXECUTIVE_CLEVEL' as IndicatorModule, label: '5. C-Level Presidencia', icon: Award, badge: 'Macro-8' },
+    // La Máxima Autoridad entra primero al resumen ejecutivo; los tableros de
+    // área quedan como segundo nivel de detalle dentro del mismo flujo.
+    { id: 'DASHBOARD_EXECUTIVE_CLEVEL' as IndicatorModule, label: '1. Centro de Mando', icon: Award, badge: 'Resumen' },
+    { id: 'DASHBOARD_CIBERDEFENSA' as IndicatorModule, label: '2. Ciberdefensa', icon: ShieldAlert, badge: 'DA-01' },
+    { id: 'DASHBOARD_NOC' as IndicatorModule, label: '3. NOC / Redes', icon: Radio, badge: 'TDA/Ku' },
+    { id: 'DASHBOARD_DIGITAL' as IndicatorModule, label: '4. Digital & Audiencias', icon: Globe, badge: 'Reach' },
+    { id: 'DASHBOARD_OPERATIVIDAD' as IndicatorModule, label: '5. Medios & Pauta', icon: Tv, badge: 'Eje 1' },
+  ];
+
+  const operationalNavItems = [
+    { id: 'CAPTURA' as IndicatorModule, stage: 1 as const, label: '1. Formularios Oficiales', icon: FileEdit, badge: 'Captura' },
+    { id: 'DASHBOARD' as IndicatorModule, stage: 2 as const, label: '2. Tablero Principal', icon: BarChart3, badge: 'Mapa' },
+    { id: 'CUMPLIMIENTO_SCIC' as IndicatorModule, stage: 3 as const, label: '3. Cumplimiento SCIC', icon: Clock, badge: 'Frecuencia' },
   ];
 
   const navItems = [
-    { id: 'DASHBOARD' as IndicatorModule, label: 'Dashboard Principal', icon: BarChart3, badge: null },
-    { id: 'CAPTURA' as IndicatorModule, label: 'Captura Semanal', icon: FileEdit, badge: 'Corte Lun 10 AM' },
     { id: 'EJE_1_MEDIOS' as IndicatorModule, label: 'Medios e Información', icon: Tv, badge: 'IMP/RAD/TV' },
     { id: 'EJE_2_PLATAFORMAS' as IndicatorModule, label: 'Plataformas REDTV/CON', icon: Radio, badge: 'TDA/Sat' },
     { id: 'EJE_3_GESTION' as IndicatorModule, label: 'Gestión de Comunicaciones', icon: ShieldAlert, badge: 'Matrices/IVI' },
@@ -504,7 +517,26 @@ export default function App() {
 
   const effectiveUser = simulatedUser || currentUser;
   const isSuperAdmin = effectiveUser?.rolSistema === 'SUPER_ADMIN';
+  const isMaximaAutoridad = canAccessSpecializedDashboards(effectiveUser);
+  const stageAccess: Record<1 | 2 | 3, boolean> = {
+    1: canAccessOperationalStage(effectiveUser, 1),
+    2: canAccessOperationalStage(effectiveUser, 2),
+    3: canAccessOperationalStage(effectiveUser, 3)
+  };
+  const activeOperationalStage = getActiveOperationalStage(activeModule);
   const roleInfo = getRoleBadge(effectiveUser ? effectiveUser.raciRole : currentRole);
+
+  // Mientras se valida la sesión no se muestra ni login ni datos operativos.
+  if (authLoading) {
+    return (
+      <div className="min-h-screen w-full bg-slate-950 flex items-center justify-center text-slate-200">
+        <div className="flex items-center space-x-3 text-sm font-medium">
+          <span className="inline-block w-5 h-5 border-2 border-slate-600 border-t-white rounded-full animate-spin" />
+          <span>Validando sesión institucional...</span>
+        </div>
+      </div>
+    );
+  }
 
   // If user is not logged in, show standalone Login view only (No sidebar, no operational data)
   if (!currentUser) {
@@ -539,6 +571,12 @@ export default function App() {
 
   // Check if effective user is authorized for the active module
   const isAuthorized = !effectiveUser || (() => {
+    if (SPECIALIZED_DASHBOARD_MODULES.includes(activeModule) && !isMaximaAutoridad) {
+      return false;
+    }
+    if (activeModule === 'CUMPLIMIENTO_SCIC') {
+      return canAccessOperationalStage(effectiveUser, 3);
+    }
     if (isCaptureModule) {
       const captureKey = getInitialCaptureKey(activeModule);
       if (captureKey) {
@@ -619,10 +657,61 @@ export default function App() {
 
         {/* Navigation List */}
         <nav className="flex-1 py-4 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          {/* Sección 1: Tablero de control (Solo visible si el usuario tiene tableros especializados autorizados) */}
+          {/* Sección 1: Flujo operativo en tres etapas */}
+          <div className="px-6 py-2 text-[10px] uppercase font-semibold text-slate-500 tracking-wider border-t border-slate-800/80 pt-3">
+            <span>Flujo Operativo</span>
+          </div>
+          <div className="space-y-1 mt-1">
+            {operationalNavItems.map((item) => {
+              const isActive = activeOperationalStage === item.stage;
+              const Icon = item.icon;
+              const isAllowed = stageAccess[item.stage];
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (isAllowed) {
+                      setActiveModule(item.id);
+                      setIsSidebarOpenMobile(false);
+                    }
+                  }}
+                  disabled={!isAllowed}
+                  aria-current={isActive ? 'step' : undefined}
+                  title={!isAllowed ? 'Acceso restringido para su perfil' : item.label}
+                  className={`w-full flex items-center justify-between px-6 py-2.5 transition-colors text-left ${
+                    isActive
+                      ? 'bg-blue-600 text-white font-medium shadow-sm'
+                      : isAllowed
+                        ? 'text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer'
+                        : 'text-slate-500 opacity-60 cursor-not-allowed'
+                  }`}
+                >
+                  <div className="flex items-center truncate">
+                    <Icon className={`w-3.5 h-3.5 mr-2.5 shrink-0 ${isActive ? 'text-white' : isAllowed ? 'text-blue-400' : 'text-slate-500'}`} />
+                    <span className="text-xs truncate">{item.label}</span>
+                  </div>
+                  {isAllowed ? (
+                    <span className={`text-[9px] px-1.5 py-0.2 rounded font-mono shrink-0 ml-1.5 ${
+                      isActive ? 'bg-blue-800 text-blue-100' : 'bg-slate-800 text-slate-400'
+                    }`}>
+                      {item.badge}
+                    </span>
+                  ) : (
+                    <Lock className="w-3 h-3 text-slate-500 shrink-0 ml-1.5" aria-hidden="true" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Sección 2: Tablero de control especializado (solo Máxima Autoridad) */}
           {(() => {
+            if (!isMaximaAutoridad) return null;
+
             const authorizedSpecialized = SPECIALIZED_DASHBOARDS.filter((item) => {
-              if (!effectiveUser) return true;
+              if (!effectiveUser) return false;
               return effectiveUser.permisosModulos.includes(item.id);
             });
 
@@ -694,12 +783,18 @@ export default function App() {
             );
           })()}
 
-          {/* Sección 2: Módulos Operativos */}
+          {/* Sección 3: Herramientas y módulos de apoyo */}
           <div className="px-6 py-2 text-[10px] uppercase font-semibold text-slate-500 tracking-wider flex items-center justify-between border-t border-slate-800/80 pt-3">
-            <span>Módulos Operativos</span>
+            <span>Herramientas y Módulos de Apoyo</span>
             {effectiveUser && (
               <span className="text-[9px] text-blue-400 font-mono font-bold bg-blue-950/60 border border-blue-800 px-1.5 py-0.2 rounded">
-                {[...SPECIALIZED_DASHBOARDS, ...navItems].filter(item => effectiveUser.permisosModulos.includes(item.id)).length} autorizados
+                {[
+                  ...operationalNavItems.filter(item => stageAccess[item.stage]),
+                  ...(isMaximaAutoridad
+                    ? SPECIALIZED_DASHBOARDS.filter(item => effectiveUser.permisosModulos.includes(item.id))
+                    : []),
+                  ...navItems.filter(item => effectiveUser.permisosModulos.includes(item.id))
+                ].length} disponibles
               </span>
             )}
           </div>
@@ -946,15 +1041,6 @@ export default function App() {
               </button>
 
               <button
-                onClick={() => setIsAIStrategicBriefOpen(true)}
-                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-blue-900 bg-blue-50 hover:bg-blue-100/80 border border-blue-200/80 transition-all cursor-pointer shadow-2xs active:scale-95"
-                title="Generar Síntesis Ejecutiva Ministerial asistida por IA"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                <span className="hidden sm:inline">IA</span>
-              </button>
-
-              <button
                 onClick={() => setIsExcelImportModalOpen(true)}
                 className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 transition-all cursor-pointer shadow-2xs active:scale-95"
                 title="Cargar archivo Excel (.xlsx, .xls o .csv)"
@@ -1047,6 +1133,53 @@ export default function App() {
         <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 overflow-y-auto text-slate-800 flex flex-col justify-between focus:outline-none">
           <div className="max-w-7xl mx-auto w-full flex-1">
             
+            {activeOperationalStage && (
+              <div className="mb-5 space-y-3">
+                <OperationalStageNav
+                  stages={OPERATIONAL_STAGE_DEFINITIONS}
+                  activeStage={activeOperationalStage}
+                  access={stageAccess}
+                  onSelectStage={(stage) => {
+                    if (!stageAccess[stage]) return;
+                    if (stage === 1) setActiveModule('CAPTURA');
+                    else if (stage === 2) setActiveModule('DASHBOARD');
+                    else setActiveModule('CUMPLIMIENTO_SCIC');
+                  }}
+                />
+
+                {activeOperationalStage === 1 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveModule('CAPTURA')}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                        activeModule !== 'CHECKLIST_ENTES'
+                          ? 'bg-blue-600 border-blue-600 text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <FileEdit className="w-3.5 h-3.5" />
+                      <span>Planilla de captura</span>
+                    </button>
+                    {effectiveUser?.permisosModulos.includes('CHECKLIST_ENTES') && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveModule('CHECKLIST_ENTES')}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                          activeModule === 'CHECKLIST_ENTES'
+                            ? 'bg-blue-600 border-blue-600 text-white'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <CheckSquare className="w-3.5 h-3.5" />
+                        <span>Checklist por Ente</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* RBAC Access Restricted Guard Screen */}
             {!isAuthorized ? (
               <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center max-w-2xl mx-auto my-8 space-y-4 animate-in fade-in">
@@ -1107,8 +1240,6 @@ export default function App() {
                     opinionAlerts={opinionAlerts}
                     municipalities={municipalities}
                     onNavigate={setActiveModule}
-                    onOpenCounterNarrative={handleOpenCounterNarrative}
-                    onOpenAIStrategicBrief={() => setIsAIStrategicBriefOpen(true)}
                     onOpenBoletinEjecutivo={() => setIsBoletinEjecutivoOpen(true)}
                     currentRole={currentRole}
                     currentUser={effectiveUser}
@@ -1118,13 +1249,23 @@ export default function App() {
                   />
                 )}
 
+                {activeModule === 'CUMPLIMIENTO_SCIC' && (
+                  <FrequencyComplianceBoard
+                    onNavigateToCatalog={() => setActiveModule('CATALOGO_SCIC')}
+                    onNavigateToCapture={() => setActiveModule('CAPTURA')}
+                  />
+                )}
+
                 {activeModule === 'DASHBOARD_EXECUTIVE_CLEVEL' && (
                   <ExecutiveSinglePaneDashboard
                     key="dash-c-level"
                     currentRole={currentRole}
                     onNavigate={setActiveModule}
-                    onOpenAIStrategicBrief={() => setIsAIStrategicBriefOpen(true)}
                     onOpenBoletinEjecutivo={() => setIsBoletinEjecutivoOpen(true)}
+                    municipalities={municipalities}
+                    criticalTowers={criticalTowers}
+                    opinionAlerts={opinionAlerts}
+                    systemConfig={systemConfig}
                   />
                 )}
 
@@ -1132,7 +1273,6 @@ export default function App() {
                   <CiberdefensaDashboard
                     key="dash-ciberdefensa"
                     currentRole={currentRole}
-                    onOpenCounterNarrative={handleOpenCounterNarrative}
                   />
                 )}
 
@@ -1205,7 +1345,6 @@ export default function App() {
                     opinionAlerts={opinionAlerts}
                     vulnerabilityRows={report.vulnerabilityRows}
                     kpis={report.kpisCalculados}
-                    onOpenCounterNarrative={handleOpenCounterNarrative}
                     report={report}
                     onSaveReport={handleSaveReport}
                     currentUser={currentUser}
@@ -1287,24 +1426,6 @@ export default function App() {
       </div>
 
       {/* Modals */}
-      <CounterNarrativeModal
-        alert={selectedAlertForAI}
-        isOpen={isCounterNarrativeOpen}
-        onClose={() => {
-          setIsCounterNarrativeOpen(false);
-          setSelectedAlertForAI(null);
-        }}
-        onApplyCounterNarrative={handleApplyCounterNarrative}
-      />
-
-      <AIStrategicBriefModal
-        report={report}
-        criticalTowers={criticalTowers}
-        opinionAlerts={opinionAlerts}
-        isOpen={isAIStrategicBriefOpen}
-        onClose={() => setIsAIStrategicBriefOpen(false)}
-      />
-
       {isBoletinEjecutivoOpen && (
         <BoletinEjecutivoModal
           report={report}
@@ -1351,6 +1472,7 @@ export default function App() {
         isOpen={isExcelImportModalOpen}
         onClose={() => setIsExcelImportModalOpen(false)}
         currentReport={report}
+        currentUser={effectiveUser}
         onApplyImport={handleApplyExcelImport}
       />
 
@@ -1370,7 +1492,14 @@ export default function App() {
       <PinpointerModal
         isOpen={isPinpointerOpen}
         onClose={() => setIsPinpointerOpen(false)}
+        canAccessSpecialized={isMaximaAutoridad}
         onNavigate={(mod) => {
+          if (SPECIALIZED_DASHBOARD_MODULES.includes(mod) && !isMaximaAutoridad) {
+            setToastNotification('El Tablero de control especializado está reservado a la Máxima Autoridad.');
+            setTimeout(() => setToastNotification(null), 4000);
+            setIsPinpointerOpen(false);
+            return;
+          }
           setActiveModule(mod);
           setIsPinpointerOpen(false);
         }}

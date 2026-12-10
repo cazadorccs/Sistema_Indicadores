@@ -1,6 +1,7 @@
 import React from 'react';
-import { Tv, Video, Layers, Film, Clapperboard, MonitorPlay, Activity } from 'lucide-react';
+import { Tv, Video, Layers, Film, Clapperboard, MonitorPlay, Activity, Info } from 'lucide-react';
 import { TVRowAlcance, TVRowProduccion, TVRowDesgloseProduccion, TVRowLogistica } from '../../types';
+import { Eje1CodeFilter, isEje1CodeEnabled } from '../../utils/eje1ChecklistFilter';
 
 interface AudiovisualesSectionProps {
   alcance: TVRowAlcance[];
@@ -12,7 +13,21 @@ interface AudiovisualesSectionProps {
   onChangeDesgloseProduccion: (index: number, field: keyof TVRowDesgloseProduccion, value: any) => void;
   onChangeLogistica: (index: number, field: keyof TVRowLogistica, value: any) => void;
   readOnly?: boolean;
+  /** Códigos habilitados por el checklist del ente. `null` = sin filtro. */
+  allowedCodes?: Eje1CodeFilter;
 }
+
+/** Fila informativa para tablas sin indicadores activos en el checklist. */
+const EmptyChecklistRow: React.FC<{ colSpan: number }> = ({ colSpan }) => (
+  <tr>
+    <td colSpan={colSpan} className="py-6 px-3 text-center">
+      <div className="inline-flex items-center gap-2 text-xs font-medium text-slate-500">
+        <Info className="w-4 h-4 text-slate-400" />
+        <span>Ningún indicador de esta tabla está activo en el checklist de su ente.</span>
+      </div>
+    </td>
+  </tr>
+);
 
 export const AudiovisualesSection: React.FC<AudiovisualesSectionProps> = ({
   alcance,
@@ -23,11 +38,40 @@ export const AudiovisualesSection: React.FC<AudiovisualesSectionProps> = ({
   onChangeProduccion,
   onChangeDesgloseProduccion,
   onChangeLogistica,
-  readOnly = false
+  readOnly = false,
+  allowedCodes = null
 }) => {
   const totalPiezas = desgloseProduccion.reduce((acc, curr) => acc + (curr.numPiezas || 0), 0);
   const totalHoras = desgloseProduccion.reduce((acc, curr) => acc + (curr.duracionTotalHoras || 0), 0);
   const totalPorcentaje = desgloseProduccion.reduce((acc, curr) => acc + (curr.porcentajeParrilla || 0), 0);
+
+  const alcanceVisibles = alcance
+    .map((row, idx) => ({ row, idx }))
+    .filter(({ row }) => isEje1CodeEnabled(allowedCodes, row.codigo));
+
+  const produccionVisibles = produccion
+    .map((row, idx) => ({ row, idx }))
+    .filter(({ row }) => isEje1CodeEnabled(allowedCodes, row.codigo));
+
+  const logisticaVisibles = logistica
+    .map((row, idx) => ({ row, idx }))
+    .filter(({ row }) => isEje1CodeEnabled(allowedCodes, row.codigo));
+
+  const totalVisibles = alcanceVisibles.length + produccionVisibles.length + logisticaVisibles.length;
+
+  if (allowedCodes && totalVisibles === 0) {
+    return (
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 text-center">
+        <Info className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+        <p className="text-sm font-semibold text-slate-700">
+          Sin indicadores activos de Audiovisuales (TV) en el checklist.
+        </p>
+        <p className="text-xs text-slate-500 mt-1">
+          Active los indicadores correspondientes en el Checklist del ente para capturarlos aquí.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -47,7 +91,9 @@ export const AudiovisualesSection: React.FC<AudiovisualesSectionProps> = ({
           </div>
         </div>
         <span className="text-xs bg-slate-800 px-3 py-1 rounded-full text-slate-300 font-mono">
-          Códigos TV-001 al TV-019
+          {allowedCodes
+            ? `${totalVisibles} indicador(es) activo(s) del checklist`
+            : 'Códigos TV-001 al TV-019'}
         </span>
       </div>
 
@@ -73,7 +119,8 @@ export const AudiovisualesSection: React.FC<AudiovisualesSectionProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {alcance.map((row, idx) => {
+              {alcanceVisibles.length === 0 && <EmptyChecklistRow colSpan={6} />}
+              {alcanceVisibles.map(({ row, idx }) => {
                 const isPercentage = row.codigo === 'TV-002' || row.codigo === 'TV-003' || row.codigo === 'TV-004';
                 return (
                   <tr key={row.codigo} className="hover:bg-slate-50/80 transition-colors">
@@ -169,7 +216,8 @@ export const AudiovisualesSection: React.FC<AudiovisualesSectionProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {produccion.map((row, idx) => (
+              {produccionVisibles.length === 0 && <EmptyChecklistRow colSpan={5} />}
+              {produccionVisibles.map(({ row, idx }) => (
                 <tr key={row.codigo} className="hover:bg-slate-50/80 transition-colors">
                   <td className="py-2.5 px-3 font-medium text-slate-900">{row.indicador}</td>
                   <td className="py-2.5 px-3 font-mono font-bold text-sky-700 bg-sky-50/50">{row.codigo}</td>
@@ -294,7 +342,8 @@ export const AudiovisualesSection: React.FC<AudiovisualesSectionProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {logistica.map((row, idx) => (
+              {logisticaVisibles.length === 0 && <EmptyChecklistRow colSpan={4} />}
+              {logisticaVisibles.map(({ row, idx }) => (
                 <tr key={row.codigo} className="hover:bg-slate-50/80 transition-colors">
                   <td className="py-2.5 px-3 font-medium text-slate-900">{row.indicador}</td>
                   <td className="py-2.5 px-3 font-mono font-bold text-sky-700 bg-sky-50/50">{row.codigo}</td>

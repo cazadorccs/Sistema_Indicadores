@@ -9,7 +9,8 @@ import {
   BarChart2, 
   Radio, 
   ShieldAlert,
-  Flame
+  Flame,
+  Info
 } from 'lucide-react';
 import { 
   RedesRowKpisCanales, 
@@ -20,6 +21,7 @@ import {
   RedesRowCanalActivo, 
   RedesRowEngagementContenido 
 } from '../../types';
+import { Eje1CodeFilter, isEje1CodeEnabled } from '../../utils/eje1ChecklistFilter';
 
 interface RedesSocialesSectionProps {
   kpisCanales: RedesRowKpisCanales[];
@@ -37,7 +39,21 @@ interface RedesSocialesSectionProps {
   onChangeCanalesActivos: (index: number, field: keyof RedesRowCanalActivo, value: any) => void;
   onChangeEngagementPorContenido: (index: number, field: keyof RedesRowEngagementContenido, value: any) => void;
   readOnly?: boolean;
+  /** Códigos habilitados por el checklist del ente. `null` = sin filtro. */
+  allowedCodes?: Eje1CodeFilter;
 }
+
+/** Fila informativa para tablas sin indicadores activos en el checklist. */
+const EmptyChecklistRow: React.FC<{ colSpan: number }> = ({ colSpan }) => (
+  <tr>
+    <td colSpan={colSpan} className="py-6 px-3 text-center">
+      <div className="inline-flex items-center gap-2 text-xs font-medium text-slate-500">
+        <Info className="w-4 h-4 text-slate-400" />
+        <span>Ningún indicador de esta tabla está activo en el checklist de su ente.</span>
+      </div>
+    </td>
+  </tr>
+);
 
 export const RedesSocialesSection: React.FC<RedesSocialesSectionProps> = ({
   kpisCanales,
@@ -54,8 +70,23 @@ export const RedesSocialesSection: React.FC<RedesSocialesSectionProps> = ({
   onChangeCreadoresAliados,
   onChangeCanalesActivos,
   onChangeEngagementPorContenido,
-  readOnly = false
+  readOnly = false,
+  allowedCodes = null
 }) => {
+  const produccionTacticaVisibles = produccionTactica
+    .map((row, idx) => ({ row, idx }))
+    .filter(({ row }) => isEje1CodeEnabled(allowedCodes, row.codigo));
+
+  const creadoresVisibles = creadoresAliados
+    .map((row, idx) => ({ row, idx }))
+    .filter(({ row }) => isEje1CodeEnabled(allowedCodes, row.codigo));
+
+  // La matriz de canales muestra una fila por plataforma (sin código) y la fila
+  // TOTAL, que representa el indicador RED-ENG y por tanto sí se filtra.
+  const kpisCanalesVisibles = kpisCanales
+    .map((row, idx) => ({ row, idx }))
+    .filter(({ row }) => isEje1CodeEnabled(allowedCodes, row.codigo));
+
   // KPI Totals Calculation
   const totalMetaVistas = kpisCanales.reduce((acc, c) => acc + (c.metaSemanalVistas || 0), 0);
   const totalVistasLogradas = kpisCanales.reduce((acc, c) => acc + (c.vistasLogradas || 0), 0);
@@ -120,7 +151,7 @@ export const RedesSocialesSection: React.FC<RedesSocialesSectionProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {kpisCanales.map((row, idx) => {
+              {kpisCanalesVisibles.map(({ row, idx }) => {
                 const autoEE = row.vistasLogradas > 0 
                   ? Number(((row.interaccionesTotales / row.vistasLogradas) * 100).toFixed(2)) 
                   : row.tasaEngagement;
@@ -316,7 +347,8 @@ export const RedesSocialesSection: React.FC<RedesSocialesSectionProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {produccionTactica.map((row, idx) => (
+              {produccionTacticaVisibles.length === 0 && <EmptyChecklistRow colSpan={4} />}
+              {produccionTacticaVisibles.map(({ row, idx }) => (
                 <tr key={row.codigo} className="hover:bg-slate-50/80 transition-colors">
                   <td className="py-2.5 px-3 font-medium text-slate-900">{row.tipoContenido}</td>
                   <td className="py-2.5 px-3 font-mono font-bold text-pink-700 bg-pink-50/50">{row.codigo}</td>
@@ -432,7 +464,8 @@ export const RedesSocialesSection: React.FC<RedesSocialesSectionProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {creadoresAliados.map((row, idx) => (
+              {creadoresVisibles.length === 0 && <EmptyChecklistRow colSpan={4} />}
+              {creadoresVisibles.map(({ row, idx }) => (
                 <tr key={row.codigo} className="hover:bg-slate-50/80 transition-colors">
                   <td className="py-2.5 px-3 font-medium text-slate-900">{row.indicador}</td>
                   <td className="py-2.5 px-3 font-mono font-bold text-pink-700 bg-pink-50/50">{row.codigo}</td>

@@ -566,6 +566,22 @@ export const INITIAL_EJE1_DATA: Eje1InstrumentoData = {
         metaSemanal: 180,
         logrado: 210,
         varSemanaAnterior: 16.6
+      },
+      {
+        codigo: 'STR-001',
+        indicador: 'Pico de Concurrencia (PCV) - Live Streaming',
+        frecuencia: 'Diaria',
+        metaSemanal: 50000,
+        logrado: 48500,
+        varSemanaAnterior: 12.3
+      },
+      {
+        codigo: 'STR-002',
+        indicador: 'Tiempo Total de Visualización (Watch Time) - Live Streaming',
+        frecuencia: 'Mensual',
+        metaSemanal: 250000,
+        logrado: 245000,
+        varSemanaAnterior: 8.7
       }
     ],
     contenidoTematico: [
@@ -751,6 +767,16 @@ export const INITIAL_EJE1_DATA: Eje1InstrumentoData = {
         interaccionesTotales: 27900,
         impresionesNetas: 380000,
         tasaEngagement: 9.00
+      },
+      {
+        codigo: 'RED-ENG',
+        plataforma: 'TOTAL (Cross-Platform)',
+        metaSemanalVistas: 3300000,
+        vistasLogradas: 3740000,
+        varSemanaAnterior: 13.3,
+        interaccionesTotales: 353500,
+        impresionesNetas: 4905000,
+        tasaEngagement: 9.45
       }
     ],
     alcanceAudiencia: [

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   FileSpreadsheet, 
   UploadCloud, 
@@ -17,11 +17,14 @@ import {
   Layers,
   ArrowRight
 } from 'lucide-react';
-import { FullWeeklyReport } from '../types';
+import { FullWeeklyReport, UserAccount } from '../types';
+import { ENTES_MIPCCI } from '../data/mockData';
+import { getIndicatorsForEnte } from '../utils/enteIndicatorsMapping';
 import { 
   downloadExcelTemplate, 
   parseUploadedExcelFile, 
   applyParsedDataToReport, 
+  resolveTemplateEnteId,
   ParsedImportResult 
 } from '../utils/excelImportExportEngine';
 
@@ -29,6 +32,7 @@ interface ExcelBulkImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentReport: FullWeeklyReport;
+  currentUser?: UserAccount | null;
   onApplyImport: (updatedReport: FullWeeklyReport, importSummary: { fileName: string; mappedCount: number }) => void;
 }
 
@@ -36,8 +40,22 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
   isOpen,
   onClose,
   currentReport,
+  currentUser,
   onApplyImport
 }) => {
+  const lockedEnteId =
+    currentUser?.enteAdscrito &&
+    currentUser.rolSistema !== 'SUPER_ADMIN' &&
+    currentUser.enteAdscrito !== 'MPPCI_CENTRAL' &&
+    currentUser.enteAdscrito !== 'VSCC'
+      ? currentUser.enteAdscrito
+      : null;
+
+  const isEnteLocked = Boolean(lockedEnteId);
+
+  const [selectedEnteId, setSelectedEnteId] = useState(
+    lockedEnteId || currentReport.control.enteAdscrito || 'VTV'
+  );
   const [dragActive, setDragActive] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
   const [parseResult, setParseResult] = useState<ParsedImportResult | null>(null);
@@ -46,6 +64,24 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // El ente del usuario simulado siempre prevalece. Para el Super Admin se
+  // refresca al abrir el modal para no conservar un ente anterior.
+  const activeEnteId = resolveTemplateEnteId({
+    currentUser,
+    reportEnteId: currentReport.control.enteAdscrito,
+    selectedEnteId
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setSelectedEnteId(lockedEnteId || currentReport.control.enteAdscrito || 'VTV');
+    setParseResult(null);
+    setErrorMessage(null);
+  }, [isOpen, lockedEnteId]);
+
+  const selectedEnte = ENTES_MIPCCI.find(ente => ente.id === activeEnteId);
+  const templateIndicators = getIndicatorsForEnte(activeEnteId);
 
   if (!isOpen) return null;
 
@@ -84,7 +120,10 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
         throw new Error('Formato no soportado. Por favor suba un archivo con extensión .xlsx, .xls o .csv');
       }
 
-      const result = await parseUploadedExcelFile(file);
+      const result = await parseUploadedExcelFile(file, {
+        expectedEnteId: activeEnteId,
+        expectedIndicators: templateIndicators
+      });
       setParseResult(result);
     } catch (err: any) {
       console.error('Error parseando archivo Excel:', err);
@@ -95,8 +134,11 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
     }
   };
 
+  const hasErrors = Boolean(parseResult?.errors && parseResult.errors.length > 0);
+  const canImport = Boolean(parseResult && parseResult.mappedCount > 0 && !hasErrors);
+
   const handleConfirmImport = () => {
-    if (!parseResult) return;
+    if (!parseResult || parseResult.errors.length > 0) return;
     const updated = applyParsedDataToReport(currentReport, parseResult);
     onApplyImport(updated, {
       fileName: parseResult.fileName,
@@ -164,35 +206,70 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
         <div className="p-5 sm:p-6 space-y-4 overflow-y-auto text-xs text-slate-700 flex-1">
           
           {/* Step 1: Template Download Toolbar */}
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h4 className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
-                <Download className="w-3.5 h-3.5 text-emerald-600" />
-                Paso 1: Descargar Plantilla Oficial Pre-estructurada
-              </h4>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Descargue el formato con los códigos oficiales SCIC (IMP, RAD, TV, WEB, RED, RTV, CON, EST) listos para llenar.
-              </p>
-            </div>
-            <div className="flex items-center space-x-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => downloadExcelTemplate('xlsx', currentReport)}
-                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center space-x-1.5 transition-colors cursor-pointer"
-                title="Descargar libro Excel con hojas de indicadores y control"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>Plantilla Excel (.xlsx)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => downloadExcelTemplate('csv', currentReport)}
-                className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold shadow-xs flex items-center space-x-1.5 transition-colors cursor-pointer"
-                title="Descargar archivo delimitado por comas (.csv)"
-              >
-                <Download className="w-3.5 h-3.5 text-slate-500" />
-                <span>CSV</span>
-              </button>
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <h4 className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                  <Download className="w-3.5 h-3.5 text-emerald-600" />
+                  Paso 1: Descargar Plantilla Oficial del Ente
+                </h4>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  La plantilla incluye solo los indicadores del checklist del ente seleccionado, con las hojas en orden: Instrucciones_Uso, Variables_Control e Indicadores_Operativos.
+                </p>
+
+                <div className="mt-2 flex flex-col sm:flex-row sm:items-center gap-2">
+                  <label htmlFor="excel-template-ente" className="text-[11px] font-semibold text-slate-600 shrink-0">
+                    Ente de la plantilla:
+                  </label>
+                  {isEnteLocked ? (
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-[11px] font-semibold text-slate-700">
+                      <Building2 className="w-3.5 h-3.5 text-blue-600" />
+                      <span>{selectedEnte?.nombre || activeEnteId}</span>
+                      <span className="font-mono text-slate-400">({activeEnteId})</span>
+                    </div>
+                  ) : (
+                    <select
+                      id="excel-template-ente"
+                      value={selectedEnteId}
+                      onChange={(event) => {
+                        setSelectedEnteId(event.target.value);
+                        setParseResult(null);
+                      }}
+                      className="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-[11px] text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 max-w-full"
+                    >
+                      {ENTES_MIPCCI.map(ente => (
+                        <option key={ente.id} value={ente.id}>{ente.nombre} ({ente.id})</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                <div className="mt-2 text-[11px] text-slate-500">
+                  <strong className="text-slate-700">{templateIndicators.length}</strong> indicadores oficiales
+                  {' · '}
+                  Eje(s): <strong className="text-slate-700">{Array.from(new Set(templateIndicators.map(ind => ind.eje))).join(', ') || 'Sin eje'}</strong>
+                </div>
+              </div>
+              <div className="flex items-center space-x-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => { void downloadExcelTemplate('xlsx', currentReport, { enteId: activeEnteId, indicators: templateIndicators }); }}
+                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs flex items-center space-x-1.5 transition-colors cursor-pointer"
+                  title="Descargar libro Excel filtrado por el ente seleccionado"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Plantilla Excel (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { void downloadExcelTemplate('csv', currentReport, { enteId: activeEnteId, indicators: templateIndicators }); }}
+                  className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold shadow-xs flex items-center space-x-1.5 transition-colors cursor-pointer"
+                  title="Descargar CSV solo con los indicadores del ente seleccionado"
+                >
+                  <Download className="w-3.5 h-3.5 text-slate-500" />
+                  <span>CSV</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -237,7 +314,7 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
                 }
               </p>
               <p className="text-[11px] text-slate-500 mt-1">
-                Soporta archivos <strong>.xlsx</strong>, <strong>.xls</strong> y <strong>.csv</strong> de cualquier ente adscrito
+                Soporta archivos <strong>.xlsx</strong>, <strong>.xls</strong> y <strong>.csv</strong> del ente <strong>{selectedEnte?.siglas || activeEnteId}</strong>
               </p>
             </div>
           </div>
@@ -247,6 +324,35 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 flex items-center space-x-2 text-xs">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>{errorMessage}</span>
+            </div>
+          )}
+
+          {/* Validation errors and warnings */}
+          {parseResult?.errors && parseResult.errors.length > 0 && (
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs">
+              <div className="font-bold flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>{parseResult.errors.length} valor(es) con problemas de formato</span>
+              </div>
+              <ul className="list-disc ml-5 mt-1 space-y-0.5 max-h-24 overflow-y-auto">
+                {parseResult.errors.slice(0, 10).map((error, index) => (
+                  <li key={index}>{error}</li>
+                ))}
+              </ul>
+              <p className="mt-1 text-[10px] text-amber-700">
+                Las filas con error no se aplicarán hasta corregir el valor en el archivo.
+              </p>
+            </div>
+          )}
+
+          {parseResult?.warnings && parseResult.warnings.length > 0 && (
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-xs">
+              <div className="font-semibold">Advertencias de la importación</div>
+              <ul className="list-disc ml-5 mt-1 space-y-0.5 max-h-20 overflow-y-auto">
+                {parseResult.warnings.slice(0, 8).map((warning, index) => (
+                  <li key={index}>{warning}</li>
+                ))}
+              </ul>
             </div>
           )}
 
@@ -280,7 +386,7 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
                 <div className="bg-slate-100 border border-slate-200 rounded-xl p-2.5">
                   <div className="text-[10px] text-slate-600 font-semibold uppercase">Ente / Periodo</div>
                   <div className="text-xs font-bold text-slate-800">
-                    {parseResult.controlVariables?.enteAdscrito || currentReport.control.enteAdscrito}
+                    {parseResult.controlVariables?.enteAdscrito || selectedEnte?.siglas || activeEnteId}
                   </div>
                   <div className="text-[10px] text-slate-500 mt-0.5">
                     Semana {parseResult.controlVariables?.semanaEpidemiologica || currentReport.control.semanaEpidemiologica}
@@ -316,7 +422,7 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
                       filterType === 'DISCREPANTES' ? 'bg-white shadow-xs text-amber-700 font-bold' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    No Mapeados ({parseResult.unmappedCount})
+                    Con Problemas ({parseResult.unmappedCount})
                   </button>
                 </div>
 
@@ -379,6 +485,13 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
                               <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
                                 Mapeado
                               </span>
+                            ) : item.status === 'ADVERTENCIA' ? (
+                              <span
+                                className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800"
+                                title={item.mensaje || 'Valor inválido'}
+                              >
+                                Error
+                              </span>
                             ) : (
                               <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
                                 Sin clave
@@ -398,7 +511,11 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
         {/* Modal Footer */}
         <div className="bg-slate-50 px-6 py-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2.5">
           <div className="text-[11px] text-slate-500">
-            {parseResult ? (
+            {hasErrors ? (
+              <span className="text-rose-700 font-semibold">
+                Corrija los {parseResult?.errors.length} valor(es) inválido(s) del archivo antes de importar.
+              </span>
+            ) : parseResult ? (
               <span>
                 ¿Listo para aplicar? Se actualizarán <strong>{parseResult.mappedCount} indicadores</strong> y se recalcularán los KPIs automáticamente.
               </span>
@@ -417,10 +534,10 @@ export const ExcelBulkImportModal: React.FC<ExcelBulkImportModalProps> = ({
             </button>
             <button
               type="button"
-              disabled={!parseResult || parseResult.mappedCount === 0}
+              disabled={!canImport}
               onClick={handleConfirmImport}
               className={`px-5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5 cursor-pointer shadow-xs ${
-                parseResult && parseResult.mappedCount > 0
+                canImport
                   ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-emerald-600/20'
                   : 'bg-slate-200 text-slate-400 cursor-not-allowed'
               }`}

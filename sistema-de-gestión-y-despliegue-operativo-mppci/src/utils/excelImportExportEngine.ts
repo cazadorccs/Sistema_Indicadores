@@ -8,7 +8,14 @@ import {
   Eje1InstrumentoData
 } from '../types';
 import { calculateMasterKPIs, runThreeLevelValidation, generateIntegrityHash } from './engine';
-import { SCIC_INDICATORS_DATA } from '../data/scicIndicators';
+import { SCIC_INDICATORS_DATA, ScicIndicator } from '../data/scicIndicators';
+import { ENTES_MIPCCI } from '../data/mockData';
+import {
+  ENTE_ID_TO_SCIC_NAME,
+  buildEnteExcelTemplateWorkbook,
+  getIndicatorsForEnte,
+  inferIndicatorDataType
+} from './enteIndicatorsMapping';
 
 export interface IndicatorMappingDef {
   codigo: string;
@@ -184,108 +191,141 @@ export interface ParsedImportResult {
   items: ParsedIndicatorRow[];
   controlVariables?: Partial<ControlVariables>;
   warnings: string[];
+  errors: string[];
+}
+
+export interface ExcelParseOptions {
+  expectedEnteId?: string;
+  expectedIndicators?: ScicIndicator[];
+}
+
+export interface ExcelTemplateOptions {
+  enteId?: string;
+  indicators?: ScicIndicator[];
+}
+
+export interface TemplateEnteContextUser {
+  enteAdscrito?: string;
+  rolSistema?: string;
 }
 
 /**
- * Genera el libro Excel de plantilla oficial para recolección de datos
+ * Resuelve el ente de la plantilla. Un usuario de ente (incluida la vista
+ * simulada) siempre prevalece sobre el ente del reporte o una selección previa.
  */
-export function buildExcelTemplateWorkbook(currentReport?: FullWeeklyReport): XLSX.WorkBook {
-  const wb = XLSX.utils.book_new();
+export function resolveTemplateEnteId(params: {
+  currentUser?: TemplateEnteContextUser | null;
+  reportEnteId?: string;
+  selectedEnteId?: string;
+}): string {
+  const ente = params.currentUser?.enteAdscrito;
+  const isLocked =
+    !!ente &&
+    params.currentUser?.rolSistema !== 'SUPER_ADMIN' &&
+    ente !== 'MPPCI_CENTRAL' &&
+    ente !== 'VSCC';
 
-  // Hoja 1: Indicadores Operativos
-  const rows = MASTER_INDICATOR_MAPPINGS.map(def => {
-    let currentVal: number | string = '';
-    let currentMeta: number | string = '';
+  return (isLocked ? ente : null)
+    || params.selectedEnteId
+    || params.reportEnteId
+    || 'VTV';
+}
 
-    if (currentReport) {
-      if (def.targetGroup === 'MEDIOS') {
-        currentVal = (currentReport.mediosData as any)[def.targetField] ?? '';
-      } else if (def.targetGroup === 'PLATAFORMAS') {
-        currentVal = (currentReport.plataformasData as any)[def.targetField] ?? '';
-      } else if (def.targetGroup === 'ESTRATEGICO') {
-        currentVal = (currentReport.strategicData as any)[def.targetField] ?? '';
-      }
-    }
+function resolveTemplateEnte(enteId: string) {
+  return ENTES_MIPCCI.find(ente =>
+    ente.id === enteId ||
+    ente.siglas === enteId ||
+    ente.nombre === enteId
+  ) || ENTES_MIPCCI[0];
+}
 
-    return {
-      'Código': def.codigo,
-      'Indicador': def.indicador,
-      'Eje / Subsistema': def.eje,
-      'Frecuencia': def.frecuencia,
-      'Unidad de Medida': def.unidad,
-      'Meta Semanal': currentMeta,
-      'Valor Logrado / Reportado': currentVal,
-      'Observaciones': ''
-    };
-  });
+/**
+ * Genera el libro Excel oficial para un ente, con las hojas en el orden:
+ * Instrucciones_Uso → Variables_Control → Indicadores_Operativos.
+ */
+function resolveExcelTemplateContext(
+  currentReport?: FullWeeklyReport,
+  options: ExcelTemplateOptions = {}
+) {
+  const enteId = options.enteId || currentReport?.control.enteAdscrito || 'VTV';
+  const ente = resolveTemplateEnte(enteId);
+  const indicators = options.indicators && options.indicators.length > 0
+    ? options.indicators
+    : getIndicatorsForEnte(ente.id);
 
-  const wsIndicadores = XLSX.utils.json_to_sheet(rows);
+  const sameEnte = !currentReport || currentReport.control.enteAdscrito === ente.id;
 
-  // Auto-width para las columnas
-  wsIndicadores['!cols'] = [
-    { wch: 12 }, // Código
-    { wch: 48 }, // Indicador
-    { wch: 24 }, // Eje
-    { wch: 14 }, // Frecuencia
-    { wch: 16 }, // Unidad
-    { wch: 16 }, // Meta Semanal
-    { wch: 22 }, // Valor Logrado
-    { wch: 36 }  // Observaciones
-  ];
+  const control = {
+    semanaEpidemiologica: currentReport?.control.semanaEpidemiologica,
+    fechaReporte: currentReport?.control.fechaReporte,
+    periodoDesde: currentReport?.control.periodoDesde,
+    periodoHasta: currentReport?.control.periodoHasta,
+    ...(sameEnte
+      ? {
+          responsableEnte: currentReport?.control.responsableEnte,
+          cedulaIdentidad: currentReport?.control.cedulaIdentidad,
+          correo: currentReport?.control.correo,
+          regionLocalidad: currentReport?.control.regionLocalidad
+        }
+      : {})
+  };
 
-  XLSX.utils.book_append_sheet(wb, wsIndicadores, 'Indicadores_Operativos');
+  const currentValues = currentReport?.scicValues ? { ...currentReport.scicValues } : {};
 
-  // Hoja 2: Variables de Control
-  const controlData = [
-    { 'Parámetro': 'Ente Adscrito (Siglas Oficiales)', 'Valor': currentReport?.control.enteAdscrito || 'VTV', 'Instrucción': 'Coloque el ID o Siglas oficiales (ej. VTV, TVES, RNV, YVKE, REDTV, CONATEL)' },
-    { 'Parámetro': 'Semana Epidemiológica', 'Valor': currentReport?.control.semanaEpidemiologica || 36, 'Instrucción': 'Número entero de 1 a 53' },
-    { 'Parámetro': 'Fecha de Reporte (AAAA-MM-DD)', 'Valor': currentReport?.control.fechaReporte || new Date().toISOString().split('T')[0], 'Instrucción': 'Formato YYYY-MM-DD' },
-    { 'Parámetro': 'Periodo Desde (AAAA-MM-DD)', 'Valor': currentReport?.control.periodoDesde || '2026-09-06', 'Instrucción': 'Fecha inicio de la semana' },
-    { 'Parámetro': 'Periodo Hasta (AAAA-MM-DD)', 'Valor': currentReport?.control.periodoHasta || '2026-09-12', 'Instrucción': 'Fecha cierre de la semana' },
-    { 'Parámetro': 'Responsable del Ente', 'Valor': currentReport?.control.responsableEnte || 'Director / Coordinador Operativo', 'Instrucción': 'Nombre y apellido del funcionario' },
-    { 'Parámetro': 'Cédula de Identidad', 'Valor': currentReport?.control.cedulaIdentidad || 'V-12345678', 'Instrucción': 'Formato V-######## o E-########' },
-    { 'Parámetro': 'Correo Electrónico Institucional', 'Valor': currentReport?.control.correo || 'operaciones@ente.gob.ve', 'Instrucción': 'Correo oficial con dominio gob.ve' },
-    { 'Parámetro': 'Región / Localidad', 'Valor': currentReport?.control.regionLocalidad || 'Caracas, Distrito Capital', 'Instrucción': 'Sede operativa del reporte' }
-  ];
+  return { enteId, ente, indicators, control, currentValues };
+}
 
-  const wsControl = XLSX.utils.json_to_sheet(controlData);
-  wsControl['!cols'] = [{ wch: 32 }, { wch: 30 }, { wch: 55 }];
-  XLSX.utils.book_append_sheet(wb, wsControl, 'Variables_Control');
-
-  // Hoja 3: Instrucciones
-  const instruccData = [
-    { 'Paso': 1, 'Instrucción': 'Diligencie la columna "Valor Logrado / Reportado" con los datos numéricos reales de la semana.' },
-    { 'Paso': 2, 'Instrucción': 'Puede completar la columna "Meta Semanal" si su ente maneja metas operativas proyectadas.' },
-    { 'Paso': 3, 'Instrucción': 'No altere la columna "Código" ni "Indicador" para permitir la correlación automática con el motor de cálculo.' },
-    { 'Paso': 4, 'Instrucción': 'Para valores porcentuales, ingrese el número (ejemplo: 98.5 para 98.5%). No es obligatorio incluir el símbolo %.' },
-    { 'Paso': 5, 'Instrucción': 'Guarde el archivo como .xlsx o .csv y súbalo al módulo "Carga Masiva Excel" del sistema.' }
-  ];
-  const wsInstrucc = XLSX.utils.json_to_sheet(instruccData);
-  wsInstrucc['!cols'] = [{ wch: 8 }, { wch: 85 }];
-  XLSX.utils.book_append_sheet(wb, wsInstrucc, 'Instrucciones_Uso');
-
-  return wb;
+/**
+ * Genera el libro Excel oficial para un ente, con las hojas en el orden:
+ * Instrucciones_Uso → Variables_Control → Indicadores_Operativos.
+ */
+export function buildExcelTemplateWorkbook(
+  currentReport?: FullWeeklyReport,
+  options: ExcelTemplateOptions = {}
+): XLSX.WorkBook {
+  const context = resolveExcelTemplateContext(currentReport, options);
+  return buildEnteExcelTemplateWorkbook(
+    context.ente,
+    context.indicators,
+    context.control,
+    context.currentValues
+  );
 }
 
 /**
  * Descarga directamente la plantilla en el navegador del usuario (.xlsx o .csv)
+ * filtrada por el ente seleccionado. El .xlsx incluye validaciones de celda.
  */
-export function downloadExcelTemplate(format: 'xlsx' | 'csv' = 'xlsx', currentReport?: FullWeeklyReport): void {
-  const wb = buildExcelTemplateWorkbook(currentReport);
-  const fileName = `Plantilla_Carga_Indicadores_MPPCI_${new Date().toISOString().split('T')[0]}.${format}`;
+export async function downloadExcelTemplate(
+  format: 'xlsx' | 'csv' = 'xlsx',
+  currentReport?: FullWeeklyReport,
+  options: ExcelTemplateOptions = {}
+): Promise<void> {
+  const context = resolveExcelTemplateContext(currentReport, options);
+  const safeEnte = context.enteId.replace(/[^A-Za-z0-9_-]/g, '_');
+  const fileName = `PLANTILLA_SCIC_${safeEnte}_${new Date().toISOString().split('T')[0]}.${format}`;
 
-  if (format === 'csv') {
-    const ws = wb.Sheets['Indicadores_Operativos'];
-    const csvContent = XLSX.utils.sheet_to_csv(ws);
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = fileName;
-    link.click();
-    URL.revokeObjectURL(link.href);
-  } else {
-    XLSX.writeFile(wb, fileName);
+  if (format === 'xlsx') {
+    const { downloadValidatedExcelTemplate } = await import('./validatedExcelTemplate');
+    await downloadValidatedExcelTemplate({
+      ente: context.ente,
+      indicators: context.indicators,
+      control: context.control,
+      currentValues: context.currentValues,
+      fileName
+    });
+    return;
   }
+
+  const wb = buildExcelTemplateWorkbook(currentReport, options);
+  const ws = wb.Sheets['Indicadores_Operativos'];
+  const csvContent = XLSX.utils.sheet_to_csv(ws);
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
 
 /**
@@ -313,9 +353,43 @@ function parseFlexibleNumber(raw: any): number {
 }
 
 /**
+ * Variante estricta: distingue celda vacía, número válido y texto inválido.
+ */
+export function parseFlexibleNumberStrict(raw: any): {
+  value: number;
+  valid: boolean;
+  empty: boolean;
+} {
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return { value: 0, valid: true, empty: true };
+  }
+
+  if (typeof raw === 'number') {
+    const valid = Number.isFinite(raw);
+    return { value: valid ? raw : 0, valid, empty: false };
+  }
+
+  let str = String(raw).trim().replace(/%/g, '').replace(/\s/g, '');
+  if (!str) return { value: 0, valid: true, empty: true };
+
+  if (str.includes('.') && str.includes(',')) {
+    str = str.replace(/\./g, '').replace(',', '.');
+  } else if (str.includes(',') && !str.includes('.')) {
+    str = str.replace(',', '.');
+  }
+
+  const num = parseFloat(str);
+  const valid = Number.isFinite(num);
+  return { value: valid ? num : 0, valid, empty: false };
+}
+
+/**
  * Parsea un archivo Excel (.xlsx, .xls) o CSV cargado por el usuario
  */
-export async function parseUploadedExcelFile(file: File): Promise<ParsedImportResult> {
+export async function parseUploadedExcelFile(
+  file: File,
+  options: ExcelParseOptions = {}
+): Promise<ParsedImportResult> {
   const buffer = await file.arrayBuffer();
   const wb = XLSX.read(buffer, { type: 'array' });
 
@@ -332,6 +406,11 @@ export async function parseUploadedExcelFile(file: File): Promise<ParsedImportRe
   // Mapear filas
   const items: ParsedIndicatorRow[] = [];
   const warnings: string[] = [];
+  const errors: string[] = [];
+  const expectedByCode = new Map<string, ScicIndicator>();
+  (options.expectedIndicators || []).forEach(indicator => {
+    expectedByCode.set(indicator.codigo.toUpperCase(), indicator);
+  });
 
   rawRows.forEach((row, index) => {
     // Buscar la columna código
@@ -367,7 +446,8 @@ export async function parseUploadedExcelFile(file: File): Promise<ParsedImportRe
       row['Resultado'] !== undefined ? row['Resultado'] :
       row['Cantidad'] !== undefined ? row['Cantidad'] : '';
 
-    const valor = parseFlexibleNumber(rawValor);
+    const valorParse = parseFlexibleNumberStrict(rawValor);
+    const valor = valorParse.value;
 
     // Buscar meta
     const rawMeta = 
@@ -375,7 +455,8 @@ export async function parseUploadedExcelFile(file: File): Promise<ParsedImportRe
       row['Meta'] !== undefined ? row['Meta'] :
       row['Proyeccion'] !== undefined ? row['Proyeccion'] : '';
 
-    const meta = parseFlexibleNumber(rawMeta);
+    const metaParse = parseFlexibleNumberStrict(rawMeta);
+    const meta = metaParse.value;
 
     // Observaciones
     const observaciones = String(
@@ -386,11 +467,85 @@ export async function parseUploadedExcelFile(file: File): Promise<ParsedImportRe
       ''
     ).trim();
 
-    // Tratar de mapear con el catálogo maestro
-    const matchedDef = MASTER_INDICATOR_MAPPINGS.find(m => 
-      m.codigo === rawCodigo || 
-      (rawCodigo && m.codigo.includes(rawCodigo))
-    );
+    // Si la plantilla viene filtrada por ente, solo se aceptan sus códigos.
+    const expectedScic = options.expectedIndicators?.length
+      ? expectedByCode.get(rawCodigo)
+      : undefined;
+
+    const matchedDef = options.expectedIndicators?.length
+      ? undefined
+      : MASTER_INDICATOR_MAPPINGS.find(m =>
+          m.codigo === rawCodigo ||
+          (rawCodigo && m.codigo.includes(rawCodigo))
+        );
+
+    const scicMatch = expectedScic
+      || SCIC_INDICATORS_DATA.find(s =>
+        s.codigo.toUpperCase() === rawCodigo ||
+        s.id.toUpperCase() === rawCodigo
+      );
+
+    const dataType = scicMatch ? inferIndicatorDataType(scicMatch) : null;
+
+    const validationKind = dataType
+      ? (dataType.esPorcentaje ? 'percentage' : dataType.tipo === 'Entero' ? 'integer' : 'decimal')
+      : matchedDef?.isPercentage
+        ? 'percentage'
+        : 'decimal';
+
+    const validateNumber = (
+      raw: any,
+      parsed: { value: number; valid: boolean; empty: boolean },
+      label: 'valor' | 'meta'
+    ): string | null => {
+      if (parsed.empty) return null;
+      if (!parsed.valid) return `La ${label} "${String(raw)}" no es un número válido.`;
+      if (parsed.value < 0) return `La ${label} no puede ser negativa (recibido: ${parsed.value}).`;
+      if (validationKind === 'percentage' && parsed.value > 100) {
+        return `El porcentaje de la ${label} debe estar entre 0 y 100 (recibido: ${parsed.value}).`;
+      }
+      if (validationKind === 'integer' && !Number.isInteger(parsed.value)) {
+        return `La ${label} debe ser un número entero (recibido: ${parsed.value}).`;
+      }
+      return null;
+    };
+
+    let status: ParsedIndicatorRow['status'] = 'MAPPEADO';
+    let message: string | undefined;
+
+    if (options.expectedIndicators?.length && !expectedScic) {
+      status = 'NO_MAPPEADO';
+      message = `El código ${rawCodigo || '(vacío)'} no pertenece al ente ${options.expectedEnteId || 'seleccionado'}.`;
+      warnings.push(`Fila ${index + 2}: ${message}`);
+    } else {
+      const valueError = validateNumber(rawValor, valorParse, 'valor');
+      const metaError = validateNumber(rawMeta, metaParse, 'meta');
+      const validationError = valueError || metaError;
+
+      if (validationError) {
+        status = 'ADVERTENCIA';
+        message = validationError;
+        errors.push(`Fila ${index + 2} (${rawCodigo}): ${message}`);
+      }
+    }
+
+    if (scicMatch) {
+      items.push({
+        codigo: scicMatch.codigo,
+        indicador: scicMatch.nombre,
+        eje: scicMatch.eje,
+        frecuencia: scicMatch.frecuencia,
+        unidad: scicMatch.variables || (dataType?.esPorcentaje ? '%' : 'Unidades'),
+        meta,
+        valor,
+        observaciones,
+        targetGroup: 'SCIC',
+        targetField: scicMatch.codigo,
+        status,
+        mensaje: message
+      });
+      return;
+    }
 
     if (matchedDef) {
       items.push({
@@ -404,46 +559,29 @@ export async function parseUploadedExcelFile(file: File): Promise<ParsedImportRe
         observaciones,
         targetGroup: matchedDef.targetGroup,
         targetField: matchedDef.targetField,
-        status: 'MAPPEADO'
+        status,
+        mensaje: message
       });
-    } else {
-      // Buscar en el catálogo SCIC ampliado
-      const scicMatch = SCIC_INDICATORS_DATA.find(s => 
-        s.codigo.toUpperCase() === rawCodigo || 
-        s.id.toUpperCase() === rawCodigo
-      );
+      return;
+    }
 
-      if (scicMatch) {
-        items.push({
-          codigo: scicMatch.codigo,
-          indicador: scicMatch.nombre,
-          eje: scicMatch.eje,
-          frecuencia: scicMatch.frecuencia,
-          unidad: 'Índice / %',
-          meta,
-          valor,
-          observaciones,
-          targetGroup: 'SCIC',
-          targetField: scicMatch.codigo,
-          status: 'MAPPEADO'
-        });
-      } else {
-        items.push({
-          codigo: rawCodigo || `ROW-${index + 1}`,
-          indicador: rawIndicador || 'Indicador sin catálogo',
-          eje: 'Personalizado',
-          frecuencia: 'Semanal',
-          unidad: 'U',
-          meta,
-          valor,
-          observaciones,
-          targetGroup: 'SCIC',
-          targetField: rawCodigo,
-          status: 'NO_MAPPEADO',
-          mensaje: 'Código no identificado en el catálogo maestro SCIC/MPPCI'
-        });
-        warnings.push(`Fila ${index + 2}: Código "${rawCodigo}" no reconocido en el catálogo maestro.`);
-      }
+    items.push({
+      codigo: rawCodigo || `ROW-${index + 1}`,
+      indicador: rawIndicador || 'Indicador sin catálogo',
+      eje: 'Personalizado',
+      frecuencia: 'Semanal',
+      unidad: 'U',
+      meta,
+      valor,
+      observaciones,
+      targetGroup: 'SCIC',
+      targetField: rawCodigo,
+      status: status === 'MAPPEADO' ? 'NO_MAPPEADO' : status,
+      mensaje: message || 'Código no identificado en el catálogo maestro SCIC/MPPCI'
+    });
+
+    if (!message) {
+      warnings.push(`Fila ${index + 2}: Código "${rawCodigo}" no reconocido en el catálogo maestro.`);
     }
   });
 
@@ -486,6 +624,21 @@ export async function parseUploadedExcelFile(file: File): Promise<ParsedImportRe
     };
   }
 
+  if (options.expectedEnteId && controlVariables?.enteAdscrito) {
+    const expectedName = ENTE_ID_TO_SCIC_NAME[options.expectedEnteId];
+    const controlEnte = String(controlVariables.enteAdscrito).toLowerCase();
+    const matches =
+      controlEnte === options.expectedEnteId.toLowerCase() ||
+      (expectedName && controlEnte === expectedName.toLowerCase()) ||
+      controlEnte.includes(options.expectedEnteId.toLowerCase());
+
+    if (!matches) {
+      warnings.push(
+        `La hoja Variables_Control indica "${controlVariables.enteAdscrito}", pero la plantilla corresponde a ${options.expectedEnteId}. Verifique el archivo.`
+      );
+    }
+  }
+
   const mappedCount = items.filter(i => i.status === 'MAPPEADO').length;
   const unmappedCount = items.filter(i => i.status !== 'MAPPEADO').length;
 
@@ -497,8 +650,49 @@ export async function parseUploadedExcelFile(file: File): Promise<ParsedImportRe
     unmappedCount,
     items,
     controlVariables,
-    warnings
+    warnings,
+    errors
   };
+}
+
+/**
+ * Sincroniza un valor SCIC en las filas de eje1Data que compartan el mismo código.
+ * Algunos indicadores (por ejemplo STR o RED-ENG) no tienen fila propia y solo
+ * quedan registrados en scicValues.
+ */
+function syncEje1RowByCode(
+  eje1: Eje1InstrumentoData,
+  codigo: string,
+  valor: number,
+  meta: number,
+  observaciones: string
+): void {
+  const arrays: any[][] = [
+    eje1.impresos?.produccion,
+    eje1.impresos?.editorial,
+    eje1.impresos?.distribucion,
+    eje1.radios?.alcance,
+    eje1.radios?.produccion,
+    eje1.radios?.infraestructura,
+    eje1.audiovisuales?.alcance,
+    eje1.audiovisuales?.produccion,
+    eje1.digitales?.portales,
+    eje1.redesSociales?.kpisCanales,
+    eje1.redesSociales?.alcanceAudiencia,
+    eje1.redesSociales?.produccionTactica,
+    eje1.redesSociales?.engagementPorContenido
+  ];
+
+  for (const rows of arrays) {
+    if (!Array.isArray(rows)) continue;
+    for (const row of rows) {
+      if (!row || row.codigo !== codigo) continue;
+      if ('logrado' in row) row.logrado = valor;
+      if ('valor' in row) row.valor = valor;
+      if (meta && 'metaSemanal' in row) row.metaSemanal = meta;
+      if (observaciones && 'observaciones' in row) row.observaciones = observaciones;
+    }
+  }
 }
 
 /**
@@ -511,6 +705,7 @@ export function applyParsedDataToReport(
   const updatedMedios: MediaOperationalData = { ...currentReport.mediosData };
   const updatedPlataformas: PlatformsTechnicalData = { ...currentReport.plataformasData };
   const updatedStrategic: StrategicMIPCCIData = { ...currentReport.strategicData };
+  const updatedScicValues: Record<string, number> = { ...(currentReport.scicValues || {}) };
 
   // Copia de eje1Data para sincronizar tablas
   const updatedEje1: Eje1InstrumentoData = currentReport.eje1Data 
@@ -519,6 +714,14 @@ export function applyParsedDataToReport(
 
   parsed.items.forEach(item => {
     if (item.status !== 'MAPPEADO') return;
+
+    if (item.targetGroup === 'SCIC') {
+      updatedScicValues[item.codigo] = item.valor;
+      if (updatedEje1) {
+        syncEje1RowByCode(updatedEje1, item.codigo, item.valor, item.meta, item.observaciones);
+      }
+      return;
+    }
 
     if (item.targetGroup === 'MEDIOS') {
       (updatedMedios as any)[item.targetField] = item.valor;
@@ -614,6 +817,7 @@ export function applyParsedDataToReport(
     plataformasData: updatedPlataformas,
     strategicData: updatedStrategic,
     eje1Data: updatedEje1 || currentReport.eje1Data,
+    scicValues: updatedScicValues,
     kpisCalculados,
     validaciones,
     hashIntegridad,

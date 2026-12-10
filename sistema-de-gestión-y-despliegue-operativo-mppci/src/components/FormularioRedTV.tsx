@@ -83,7 +83,7 @@ export const FormularioRedTV: React.FC<FormularioRedTVProps> = ({
   // Audit control variables
   const [enteInformante, setEnteInformante] = useState('REDTV (Red de Transmisiones de Venezuela)');
   const [responsableCarga, setResponsableCarga] = useState(currentUser ? `${currentUser.nombre} ${currentUser.apellido}` : 'Ing. Argenis Vielma');
-  const [cedulaResponsable, setCedulaResponsable] = useState(currentUser?.cedula || 'V-12495810');
+  const [cedulaResponsable, setCedulaResponsable] = useState(currentUser?.cedula || 'V-90000005');
   const [semanaReporte, setSemanaReporte] = useState(report?.control?.semanaEpidemiologica || 35);
   const [fechaCorte, setFechaCorte] = useState(report?.control?.fechaReporte || '2026-09-20');
   const [periodoDesde, setPeriodoDesde] = useState(report?.control?.periodoDesde || '2026-09-14');

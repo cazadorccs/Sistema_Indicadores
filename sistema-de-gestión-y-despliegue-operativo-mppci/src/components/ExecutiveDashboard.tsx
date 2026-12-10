@@ -26,7 +26,8 @@ import {
   ChevronRight,
   RefreshCw,
   FileSpreadsheet,
-  DatabaseZap
+  DatabaseZap,
+  LayoutDashboard
 } from 'lucide-react';
 import { 
   FullWeeklyReport, 
@@ -38,7 +39,6 @@ import {
   UserAccount
 } from '../types';
 import { VenezuelaLeafletMap } from './VenezuelaLeafletMap';
-import { FrequencyComplianceBoard } from './FrequencyComplianceBoard';
 
 import { SystemConfiguration } from '../config/systemConfig';
 
@@ -48,8 +48,6 @@ interface ExecutiveDashboardProps {
   opinionAlerts: OpinionMatrixAlert[];
   municipalities: MunicipalityData[];
   onNavigate: (module: IndicatorModule) => void;
-  onOpenCounterNarrative: (alert: OpinionMatrixAlert) => void;
-  onOpenAIStrategicBrief: () => void;
   onOpenBoletinEjecutivo?: () => void;
   currentRole: RACIRole;
   currentUser?: UserAccount | null;
@@ -64,8 +62,6 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   opinionAlerts = [],
   municipalities = [],
   onNavigate,
-  onOpenCounterNarrative,
-  onOpenAIStrategicBrief,
   onOpenBoletinEjecutivo,
   currentRole,
   currentUser,
@@ -77,6 +73,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
   const [selectedStateFilter, setSelectedStateFilter] = useState<string>('TODOS');
   const [searchMunicipality, setSearchMunicipality] = useState<string>('');
   const [selectedMunicipality, setSelectedMunicipality] = useState<MunicipalityData | null>(null);
+  const [showOperationalDetail, setShowOperationalDetail] = useState(false);
 
   const kpis = report.kpisCalculados;
 
@@ -129,6 +126,18 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
             </button>
           )}
 
+          {(currentRole === 'MAXIMA_AUTORIDAD' || currentUser?.rolSistema === 'MINISTRO') && (
+            <button
+              type="button"
+              onClick={() => onNavigate('DASHBOARD_EXECUTIVE_CLEVEL')}
+              className="flex items-center space-x-1.5 px-3.5 py-1.5 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-bold rounded-lg text-xs shadow-md transition-all cursor-pointer border border-amber-300/60"
+              title="Abrir el Centro de Mando Ministerial: resumen breve, mapa y áreas"
+            >
+              <LayoutDashboard className="w-3.5 h-3.5 text-slate-950" />
+              <span>Centro de Mando</span>
+            </button>
+          )}
+
           {isSuperAdmin && onOpenExcelImportModal && (
             <button
               type="button"
@@ -170,6 +179,15 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           >
             <FileText className="w-3.5 h-3.5 text-slate-400" />
             <span>Instrumento por Ejes</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('CUMPLIMIENTO_SCIC')}
+            className="flex items-center space-x-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+            title="Ver el tablero de cumplimiento por frecuencia SCIC"
+          >
+            <Activity className="w-3.5 h-3.5" />
+            <span>Cumplimiento SCIC</span>
           </button>
         </div>
       </div>
@@ -235,18 +253,25 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
         criticalTowers={criticalTowers}
         opinionAlerts={opinionAlerts}
         onSelectMunicipality={(muni) => setSelectedMunicipality(muni)}
-        onOpenCounterNarrative={onOpenCounterNarrative}
         systemConfig={systemConfig}
       />
 
-      {/* Tablero de Cumplimiento por Frecuencia SCIC (Punto D) */}
-      <FrequencyComplianceBoard
-        onNavigateToCatalog={() => onNavigate('CATALOGO_SCIC')}
-        onNavigateToCapture={() => onNavigate('CAPTURA')}
-      />
+      <div className="flex justify-center">
+        <button
+          type="button"
+          onClick={() => setShowOperationalDetail(prev => !prev)}
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer"
+          aria-expanded={showOperationalDetail}
+          aria-controls="operational-detail-panel"
+        >
+          <ChevronRight className={`w-3.5 h-3.5 transition-transform ${showOperationalDetail ? 'rotate-90' : ''}`} />
+          <span>{showOperationalDetail ? 'Ocultar detalle operativo ampliado' : 'Ver detalle operativo ampliado'}</span>
+        </button>
+      </div>
 
       {/* Main Structural Layout: 8 cols left / 4 cols right */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {showOperationalDetail && (
+      <section id="operational-detail-panel" className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column (8 cols) */}
         <div className="lg:col-span-8 flex flex-col space-y-6">
           {/* Secondary 4 Compound Indicators in Geometric Grid */}
@@ -528,14 +553,8 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
                     <div className="text-[10px] text-slate-600 leading-tight italic">
                       "{alert.amenazaFraseViral}"
                     </div>
-                    <div className="pt-1 flex items-center justify-between text-[10px]">
+                    <div className="pt-1 text-[10px]">
                       <span className="text-slate-500 font-mono">{alert.impactoEstimadoVistas.toLocaleString()} vistas</span>
-                      <button
-                        onClick={() => onOpenCounterNarrative(alert)}
-                        className="text-blue-600 font-bold hover:underline cursor-pointer"
-                      >
-                        Contranarrativa IA →
-                      </button>
                     </div>
                   </div>
                 );
@@ -583,6 +602,7 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = ({
           </div>
         </div>
       </section>
+      )}
 
       {/* Municipality Detail Modal */}
       {selectedMunicipality && (

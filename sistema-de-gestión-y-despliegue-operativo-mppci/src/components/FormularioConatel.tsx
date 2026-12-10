@@ -70,8 +70,8 @@ export const FormularioConatel: React.FC<FormularioConatelProps> = ({
 
   // Control variables
   const [enteInformante, setEnteInformante] = useState('CONATEL (Comisión Nacional de Telecomunicaciones)');
-  const [responsableCarga, setResponsableCarga] = useState(currentUser ? `${currentUser.nombre} ${currentUser.apellido}` : 'G/D Jorge Márquez Monsalve');
-  const [cedulaResponsable, setCedulaResponsable] = useState(currentUser?.cedula || 'V-10492819');
+  const [responsableCarga, setResponsableCarga] = useState(currentUser ? `${currentUser.nombre} ${currentUser.apellido}` : 'Operador CONATEL');
+  const [cedulaResponsable, setCedulaResponsable] = useState(currentUser?.cedula || 'V-90000009');
   const [semanaReporte, setSemanaReporte] = useState(report?.control?.semanaEpidemiologica || 35);
   const [fechaCorte, setFechaCorte] = useState(report?.control?.fechaReporte || '2026-09-20');
   const [periodoDesde, setPeriodoDesde] = useState(report?.control?.periodoDesde || '2026-09-14');

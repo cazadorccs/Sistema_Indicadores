@@ -1,4 +1,4 @@
-import { UserAccount, IndicatorModule, EnteInfo } from '../types';
+import { UserAccount, IndicatorModule, EnteInfo, SystemRole } from '../types';
 
 export type CaptureModuleKey = 'SCIC_ENTE' | 'CONTROL' | 'EJE_1' | 'EJE_2' | 'EJE_3' | 'EJE_4';
 
@@ -100,7 +100,11 @@ const MEDIA_ENTES = new Set([
   'TELESUR',
   'TELESUR_VEN',
   'YVKE',
+  'YVKE_ZULIA',
+  'YVKE_MARGARITA',
+  'YVKE_ANDES',
   'FRM',
+  'LRDS',
   'CORREO_ORINOCO',
   'SAINGO',
   'VILLA_CINE',
@@ -118,12 +122,18 @@ export function isUserAuthorizedForCaptureModule(
   if (!user) return false;
 
   // Global Administrative Leadership has full access to load/audit all modules
+  // MINISTRO has read-only access to view all modules but cannot edit/save
+  const rolSistema = user.rolSistema;
   if (
-    user.rolSistema === 'SUPER_ADMIN' ||
-    user.rolSistema === 'MINISTRO' ||
-    user.rolSistema === 'VICEMINISTRO' ||
-    user.rolSistema === 'DIRECTOR_GENERAL'
+    rolSistema === 'SUPER_ADMIN' ||
+    rolSistema === 'VICEMINISTRO' ||
+    rolSistema === 'DIRECTOR_GENERAL'
   ) {
+    return true;
+  }
+
+  // MINISTRO has read-only access to all modules
+  if (rolSistema === 'MINISTRO') {
     return true;
   }
 
@@ -134,16 +144,23 @@ export function isUserAuthorizedForCaptureModule(
 
   const userEnte = user.enteAdscrito;
 
+  // MINISTRO has read-only access - cannot edit/save
+  const isMinistroReadOnly = (rolSistema as SystemRole) === 'MINISTRO';
+
   switch (moduleKey) {
     case 'SCIC_ENTE':
       // Todos los usuarios con permiso de captura tienen acceso a la planilla parametrizada de su Ente
       return true;
 
     case 'CONTROL':
+      // MINISTRO has read-only access to control variables
+      if (isMinistroReadOnly) return true;
       // Any user with permission to capture weekly reports needs to verify/fill their control variables
       return user.permisosModulos.includes('CAPTURA') || user.permisosModulos.includes('CAPTURA_CONTROL');
 
     case 'EJE_1':
+      // MINISTRO has read-only access to EJE_1
+      if (isMinistroReadOnly) return true;
       // Must be a media ente OR explicitly granted EJE_1_MEDIOS
       // Pure telecom operators like REDTV and CONATEL do not fill Eje 1 (Media content/newspapers/tv production)
       if (userEnte === 'REDTV' || userEnte === 'CONATEL') {
@@ -157,6 +174,8 @@ export function isUserAuthorizedForCaptureModule(
       );
 
     case 'EJE_2':
+      // MINISTRO has read-only access to EJE_2
+      if (isMinistroReadOnly) return true;
       // ONLY technical platforms entes: REDTV, CONATEL or Central Directorate
       if (userEnte === 'REDTV' || userEnte === 'CONATEL' || userEnte === 'MPPCI_CENTRAL' || userEnte === 'VSCC') {
         return (
@@ -168,6 +187,8 @@ export function isUserAuthorizedForCaptureModule(
       return false;
 
     case 'EJE_3':
+      // MINISTRO has read-only access to EJE_3
+      if (isMinistroReadOnly) return true;
       // Intelligence & Vulnerability is handled by Central Ministry, Situation Room, or strategic entes with talent vulnerability reporting (SAINGO, VILLA_CINE, VTV)
       if (userEnte === 'REDTV' || userEnte === 'CONATEL' || userEnte === 'YVKE' || userEnte === 'FRM') {
         return false; // Telecoms or standard radio stations do not manage national opinion matrices or IVI
@@ -182,6 +203,8 @@ export function isUserAuthorizedForCaptureModule(
       );
 
     case 'EJE_4':
+      // MINISTRO has read-only access to EJE_4
+      if (isMinistroReadOnly) return true;
       // Strategic ministerial management & 335 Municipalities: Central MPPCI, VSCC and CONATEL (for telecommunications territorial deployment)
       if (userEnte === 'MPPCI_CENTRAL' || userEnte === 'VSCC' || userEnte === 'CONATEL') {
         return (
@@ -195,6 +218,51 @@ export function isUserAuthorizedForCaptureModule(
     default:
       return false;
   }
+}
+
+/**
+ * Verifica si un usuario tiene acceso de escritura (puede editar/guardar) en un módulo.
+ * El MINISTRO tiene acceso de solo lectura a todos los módulos.
+ */
+export function canUserWriteToModule(
+  user: UserAccount | null | undefined,
+  moduleKey: CaptureModuleKey
+): boolean {
+  if (!user) return false;
+
+  // SUPER_ADMIN, VICEMINISTRO, DIRECTOR_GENERAL tienen acceso de escritura completo
+  const rolSistema = user.rolSistema;
+  if (
+    rolSistema === 'SUPER_ADMIN' ||
+    rolSistema === 'VICEMINISTRO' ||
+    rolSistema === 'DIRECTOR_GENERAL'
+  ) {
+    return true;
+  }
+
+  // MINISTRO tiene solo acceso de lectura
+  if (rolSistema === 'MINISTRO') {
+    return false;
+  }
+
+  // Usuarios con perfil de solo lectura no pueden editar
+  if (user.nivelAcceso === 'LECTURA') {
+    return false;
+  }
+
+  // Para otros roles, verificar autorización normal
+  return isUserAuthorizedForCaptureModule(user, moduleKey);
+}
+
+/**
+ * Verifica si un usuario tiene acceso de solo lectura a un módulo
+ * (puede ver pero no editar)
+ */
+export function canUserReadModule(
+  user: UserAccount | null | undefined,
+  moduleKey: CaptureModuleKey
+): boolean {
+  return isUserAuthorizedForCaptureModule(user, moduleKey);
 }
 
 /**
@@ -236,3 +304,8 @@ export function getDefaultCaptureModuleForUser(
   // Default to first authorized or CONTROL
   return authorized[0].key;
 }
+
+
+
+
+

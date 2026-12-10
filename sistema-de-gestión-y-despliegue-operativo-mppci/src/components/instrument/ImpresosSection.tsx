@@ -1,6 +1,7 @@
 import React from 'react';
-import { Newspaper, TrendingUp, AlertCircle, FileText, Truck, MapPin } from 'lucide-react';
+import { Newspaper, TrendingUp, AlertCircle, FileText, Truck, MapPin, Info } from 'lucide-react';
 import { ImpresoRowProduccion, ImpresoRowEditorial, ImpresoRowDistribucion } from '../../types';
+import { Eje1CodeFilter, isEje1CodeEnabled } from '../../utils/eje1ChecklistFilter';
 
 interface ImpresosSectionProps {
   produccion: ImpresoRowProduccion[];
@@ -10,7 +11,21 @@ interface ImpresosSectionProps {
   onChangeEditorial: (index: number, field: keyof ImpresoRowEditorial, value: any) => void;
   onChangeDistribucion: (index: number, field: keyof ImpresoRowDistribucion, value: any) => void;
   readOnly?: boolean;
+  /** Códigos habilitados por el checklist del ente. `null` = sin filtro. */
+  allowedCodes?: Eje1CodeFilter;
 }
+
+/** Fila informativa para tablas sin indicadores activos en el checklist. */
+const EmptyChecklistRow: React.FC<{ colSpan: number }> = ({ colSpan }) => (
+  <tr>
+    <td colSpan={colSpan} className="py-6 px-3 text-center">
+      <div className="inline-flex items-center gap-2 text-xs font-medium text-slate-500">
+        <Info className="w-4 h-4 text-slate-400" />
+        <span>Ningún indicador de esta tabla está activo en el checklist de su ente.</span>
+      </div>
+    </td>
+  </tr>
+);
 
 export const ImpresosSection: React.FC<ImpresosSectionProps> = ({
   produccion,
@@ -19,8 +34,38 @@ export const ImpresosSection: React.FC<ImpresosSectionProps> = ({
   onChangeProduccion,
   onChangeEditorial,
   onChangeDistribucion,
-  readOnly = false
+  readOnly = false,
+  allowedCodes = null
 }) => {
+  const produccionVisibles = produccion
+    .map((row, idx) => ({ row, idx }))
+    .filter(({ row }) => isEje1CodeEnabled(allowedCodes, row.codigo));
+
+  const editorialVisibles = editorial
+    .map((row, idx) => ({ row, idx }))
+    .filter(({ row }) => isEje1CodeEnabled(allowedCodes, row.codigo));
+
+  const distribucionVisibles = distribucion
+    .map((row, idx) => ({ row, idx }))
+    .filter(({ row }) => isEje1CodeEnabled(allowedCodes, row.codigo));
+
+  const totalVisibles =
+    produccionVisibles.length + editorialVisibles.length + distribucionVisibles.length;
+
+  if (allowedCodes && totalVisibles === 0) {
+    return (
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 text-center">
+        <Info className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+        <p className="text-sm font-semibold text-slate-700">
+          Sin indicadores activos de Medios Impresos (IMP) en el checklist.
+        </p>
+        <p className="text-xs text-slate-500 mt-1">
+          Active los indicadores correspondientes en el Checklist del ente para capturarlos aquí.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Header Banner */}
@@ -39,7 +84,9 @@ export const ImpresosSection: React.FC<ImpresosSectionProps> = ({
           </div>
         </div>
         <span className="text-xs bg-slate-800 px-3 py-1 rounded-full text-slate-300 font-mono">
-          Códigos IMP-001 al IMP-017
+          {allowedCodes
+            ? `${totalVisibles} indicador(es) activo(s) del checklist`
+            : 'Códigos IMP-001 al IMP-017'}
         </span>
       </div>
 
@@ -65,7 +112,8 @@ export const ImpresosSection: React.FC<ImpresosSectionProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {produccion.map((row, idx) => {
+              {produccionVisibles.length === 0 && <EmptyChecklistRow colSpan={6} />}
+              {produccionVisibles.map(({ row, idx }) => {
                 const isPercentageRow = row.codigo === 'IMP-004';
                 return (
                   <tr key={row.codigo} className="hover:bg-slate-50/80 transition-colors">
@@ -151,7 +199,8 @@ export const ImpresosSection: React.FC<ImpresosSectionProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {editorial.map((row, idx) => (
+              {editorialVisibles.length === 0 && <EmptyChecklistRow colSpan={5} />}
+              {editorialVisibles.map(({ row, idx }) => (
                 <tr key={row.codigo} className="hover:bg-slate-50/80 transition-colors">
                   <td className="py-2.5 px-3 font-medium text-slate-900">{row.indicador}</td>
                   <td className="py-2.5 px-3 font-mono font-bold text-blue-700 bg-blue-50/50">{row.codigo}</td>
@@ -203,7 +252,8 @@ export const ImpresosSection: React.FC<ImpresosSectionProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {distribucion.map((row, idx) => (
+              {distribucionVisibles.length === 0 && <EmptyChecklistRow colSpan={4} />}
+              {distribucionVisibles.map(({ row, idx }) => (
                 <tr key={row.codigo} className="hover:bg-slate-50/80 transition-colors">
                   <td className="py-2.5 px-3 font-medium text-slate-900">{row.indicador}</td>
                   <td className="py-2.5 px-3 font-mono font-bold text-blue-700 bg-blue-50/50">{row.codigo}</td>

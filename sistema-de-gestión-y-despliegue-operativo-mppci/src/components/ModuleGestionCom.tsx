@@ -3,7 +3,6 @@ import {
   ShieldAlert, 
   Users, 
   FileText, 
-  Sparkles, 
   Eye, 
   AlertTriangle, 
   CheckCircle2, 
@@ -32,7 +31,6 @@ interface ModuleGestionComProps {
   opinionAlerts: OpinionMatrixAlert[];
   vulnerabilityRows: TalentVulnerabilityRow[];
   kpis: CalculatedMasterKPIs;
-  onOpenCounterNarrative: (alert: OpinionMatrixAlert) => void;
   report?: FullWeeklyReport;
   onSaveReport?: (updatedReport: FullWeeklyReport) => void;
   currentUser?: UserAccount | null;
@@ -44,7 +42,6 @@ export const ModuleGestionCom: React.FC<ModuleGestionComProps> = ({
   opinionAlerts = [],
   vulnerabilityRows = [],
   kpis,
-  onOpenCounterNarrative,
   report,
   onSaveReport,
   currentUser,
@@ -182,15 +179,8 @@ export const ModuleGestionCom: React.FC<ModuleGestionComProps> = ({
 
                   <p className="text-xs text-slate-300 line-clamp-2">{alert.descripcion}</p>
 
-                  <div className="pt-2 border-t border-slate-700/60 flex items-center justify-between text-[11px]">
+                  <div className="pt-2 border-t border-slate-700/60 text-[11px]">
                     <span className="text-slate-400 font-mono">Ente asignado: <strong className="text-slate-200">{alert.enteResponsable}</strong></span>
-                    <button
-                      onClick={() => onOpenCounterNarrative(alert)}
-                      className="text-amber-400 hover:text-amber-300 font-bold flex items-center space-x-1 cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Ver Contranarrativa</span>
-                    </button>
                   </div>
                 </div>
               ))}

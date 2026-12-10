@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   FileCheck2, 
   ShieldCheck, 
@@ -12,7 +12,8 @@ import {
   AlertCircle,
   Search,
   Filter,
-  FileSpreadsheet
+  FileSpreadsheet,
+  RefreshCw
 } from 'lucide-react';
 import { AuditLogEntry, FullWeeklyReport, RACIRole } from '../types';
 
@@ -33,6 +34,96 @@ export const AuditRaciTracker: React.FC<AuditRaciTrackerProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [comments, setComments] = useState('');
   const [signedSuccess, setSignedSuccess] = useState(false);
+
+  interface RemoteAuditEvent {
+    id: number;
+    sequence: number;
+    event_type: string;
+    actor_id: string | null;
+    actor_role: string | null;
+    entity_type: string | null;
+    entity_id: string | null;
+    result: string;
+    payload_json: string;
+    event_hash: string;
+    created_at: string;
+  }
+
+  const [remoteEvents, setRemoteEvents] = useState<RemoteAuditEvent[]>([]);
+  const [remoteLoading, setRemoteLoading] = useState(false);
+  const [remoteError, setRemoteError] = useState<string | null>(null);
+  const [chainStatus, setChainStatus] = useState<{ valid: boolean; checked?: number; error?: string } | null>(null);
+
+  const loadRemoteAudit = async () => {
+    setRemoteLoading(true);
+    setRemoteError(null);
+    try {
+      const [eventsResponse, verifyResponse] = await Promise.all([
+        fetch('/api/v1/audit/events?limit=100', { credentials: 'same-origin' }),
+        fetch('/api/v1/audit/verify', { credentials: 'same-origin' })
+      ]);
+
+      if (eventsResponse.status === 403) {
+        setRemoteError('Su perfil no tiene permiso para consultar la bitácora persistida.');
+        setRemoteEvents([]);
+        return;
+      }
+
+      const eventsData = await eventsResponse.json();
+      if (eventsResponse.ok && eventsData.success) {
+        setRemoteEvents(eventsData.events || []);
+      } else {
+        setRemoteError(eventsData.error || 'No fue posible cargar la bitácora persistida.');
+      }
+
+      const verifyData = await verifyResponse.json().catch(() => null);
+      if (verifyData) {
+        setChainStatus({
+          valid: Boolean(verifyData.valid),
+          checked: verifyData.checked,
+          error: verifyData.error
+        });
+      }
+    } catch {
+      setRemoteError('Error de conexión al consultar la bitácora persistida.');
+    } finally {
+      setRemoteLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'LOGS') {
+      loadRemoteAudit();
+    }
+  }, [activeTab]);
+
+  const exportRemoteAudit = () => {
+    if (remoteEvents.length === 0) return;
+
+    const escapeCsv = (value: unknown) =>
+      `"${String(value ?? '').replace(/"/g, '""').replace(/^[=+\-@]/, "'$&")}"`;
+
+    const header = ['sequence', 'created_at', 'event_type', 'actor_id', 'actor_role', 'entity_type', 'entity_id', 'result', 'event_hash'];
+    const rows = remoteEvents.map(event => [
+      event.sequence,
+      event.created_at,
+      event.event_type,
+      event.actor_id,
+      event.actor_role,
+      event.entity_type,
+      event.entity_id,
+      event.result,
+      event.event_hash
+    ].map(escapeCsv).join(','));
+
+    const blob = new Blob([[header.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `auditoria-sgdo-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   const filteredLogs = auditLogs.filter(log => {
     const term = searchTerm.toLowerCase();
@@ -81,8 +172,17 @@ export const AuditRaciTracker: React.FC<AuditRaciTrackerProps> = ({
 
         <div className="flex items-center space-x-2">
           <button
-            onClick={() => alert('Exportando registro de auditoría completo en formato CSV/JSON firmado...')}
-            className="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+            onClick={loadRemoteAudit}
+            disabled={remoteLoading}
+            className="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-200 border border-slate-600 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${remoteLoading ? 'animate-spin' : ''}`} />
+            <span>Actualizar</span>
+          </button>
+          <button
+            onClick={exportRemoteAudit}
+            disabled={remoteEvents.length === 0}
+            className="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-200 border border-slate-600 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
           >
             <Download className="w-4 h-4" />
             <span>Exportar Bitácora</span>
@@ -133,44 +233,114 @@ export const AuditRaciTracker: React.FC<AuditRaciTrackerProps> = ({
             <span className="text-xs text-slate-400 font-mono">{filteredLogs.length} Registros Inmutables</span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border border-slate-800 rounded-xl">
-              <thead className="bg-slate-950 text-slate-400">
-                <tr>
-                  <th className="p-3">Timestamp / Hash</th>
-                  <th className="p-3">Usuario & Rol</th>
-                  <th className="p-3">Acción Ejecutada</th>
-                  <th className="p-3">Módulo</th>
-                  <th className="p-3">Detalles</th>
-                  <th className="p-3">IP / Origen</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
-                {filteredLogs.map(log => (
-                  <tr key={log.id} className="hover:bg-slate-800/40">
-                    <td className="p-3 space-y-0.5">
-                      <div className="font-mono text-slate-300">{log.timestamp}</div>
-                      <div className="font-mono text-[9px] text-amber-400/80 truncate max-w-[140px]" title={log.hash || log.hashTrazabilidad}>
-                        {log.hash || log.hashTrazabilidad}
-                      </div>
-                    </td>
-                    <td className="p-3">
-                      <div className="font-bold text-white">{log.usuario}</div>
-                      <div className="text-[10px] text-slate-400 font-mono">{log.rol}</div>
-                    </td>
-                    <td className="p-3">
-                      <span className="bg-slate-800 text-slate-200 px-2 py-0.5 rounded font-mono font-medium">
-                        {log.accion}
-                      </span>
-                    </td>
-                    <td className="p-3 font-semibold text-slate-300">{log.modulo || log.indicadorCodigo || 'CONSOLIDADO'}</td>
-                    <td className="p-3 text-slate-400 max-w-xs truncate" title={log.detalles || log.descripcion}>{log.detalles || log.descripcion}</td>
-                    <td className="p-3 font-mono text-[10px] text-slate-500">{log.ip}</td>
+          {remoteError && (
+            <div className="p-3 bg-amber-950/40 border border-amber-700/60 rounded-xl text-xs text-amber-200">
+              {remoteError}
+            </div>
+          )}
+
+          {chainStatus && (
+            <div className={`p-3 rounded-xl text-xs border flex items-center justify-between ${
+              chainStatus.valid
+                ? 'bg-emerald-950/40 border-emerald-700/60 text-emerald-200'
+                : 'bg-rose-950/40 border-rose-700/60 text-rose-200'
+            }`}>
+              <span>
+                {chainStatus.valid
+                  ? `Cadena de auditoría verificada (${chainStatus.checked ?? 0} eventos).`
+                  : `Cadena de auditoría alterada: ${chainStatus.error || 'verificación fallida'}.`}
+              </span>
+              <span className="font-mono text-[10px]">{chainStatus.valid ? 'VERIFIED' : 'BROKEN'}</span>
+            </div>
+          )}
+
+          {remoteEvents.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border border-slate-800 rounded-xl">
+                <thead className="bg-slate-950 text-slate-400">
+                  <tr>
+                    <th className="p-3">Secuencia / Fecha</th>
+                    <th className="p-3">Actor</th>
+                    <th className="p-3">Evento</th>
+                    <th className="p-3">Entidad</th>
+                    <th className="p-3">Resultado</th>
+                    <th className="p-3">Hash</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-800">
+                  {remoteEvents.map(event => (
+                    <tr key={event.id} className="hover:bg-slate-800/40">
+                      <td className="p-3 font-mono text-slate-300">
+                        <div>#{event.sequence}</div>
+                        <div className="text-[10px] text-slate-500">{event.created_at}</div>
+                      </td>
+                      <td className="p-3">
+                        <div className="font-bold text-white">{event.actor_id || 'SYSTEM'}</div>
+                        <div className="text-[10px] text-slate-400 font-mono">{event.actor_role || 'N/A'}</div>
+                      </td>
+                      <td className="p-3">
+                        <span className="bg-slate-800 text-slate-200 px-2 py-0.5 rounded font-mono font-medium">
+                          {event.event_type}
+                        </span>
+                      </td>
+                      <td className="p-3 text-slate-300">
+                        {event.entity_type || 'N/A'}{event.entity_id ? ` / ${event.entity_id}` : ''}
+                      </td>
+                      <td className="p-3">
+                        <span className={event.result === 'SUCCESS' ? 'text-emerald-400' : 'text-amber-400'}>
+                          {event.result}
+                        </span>
+                      </td>
+                      <td className="p-3 font-mono text-[9px] text-amber-400/80 truncate max-w-[140px]" title={event.event_hash}>
+                        {event.event_hash}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {remoteEvents.length === 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border border-slate-800 rounded-xl">
+                <thead className="bg-slate-950 text-slate-400">
+                  <tr>
+                    <th className="p-3">Timestamp / Hash</th>
+                    <th className="p-3">Usuario & Rol</th>
+                    <th className="p-3">Acción Ejecutada</th>
+                    <th className="p-3">Módulo</th>
+                    <th className="p-3">Detalles</th>
+                    <th className="p-3">IP / Origen</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800">
+                  {filteredLogs.map(log => (
+                    <tr key={log.id} className="hover:bg-slate-800/40">
+                      <td className="p-3 space-y-0.5">
+                        <div className="font-mono text-slate-300">{log.timestamp}</div>
+                        <div className="font-mono text-[9px] text-amber-400/80 truncate max-w-[140px]" title={log.hash || log.hashTrazabilidad}>
+                          {log.hash || log.hashTrazabilidad}
+                        </div>
+                      </td>
+                      <td className="p-3">
+                        <div className="font-bold text-white">{log.usuario}</div>
+                        <div className="text-[10px] text-slate-400 font-mono">{log.rol}</div>
+                      </td>
+                      <td className="p-3">
+                        <span className="bg-slate-800 text-slate-200 px-2 py-0.5 rounded font-mono font-medium">
+                          {log.accion}
+                        </span>
+                      </td>
+                      <td className="p-3 font-semibold text-slate-300">{log.modulo || log.indicadorCodigo || 'CONSOLIDADO'}</td>
+                      <td className="p-3 text-slate-400 max-w-xs truncate" title={log.detalles || log.descripcion}>{log.detalles || log.descripcion}</td>
+                      <td className="p-3 font-mono text-[10px] text-slate-500">{log.ip}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 

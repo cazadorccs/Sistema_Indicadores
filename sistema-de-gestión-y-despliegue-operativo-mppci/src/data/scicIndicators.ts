@@ -3218,5 +3218,2849 @@ export const SCIC_INDICATORS_DATA: ScicIndicator[] = [
     "variables": "Horas caídas / Fallas",
     "formula": "Promedio",
     "frecuencia": "Mensual"
+  },
+
+  // =========================================================================
+  // EQUIPAMIENTO Y LOGÍSTICA AUDIOVISUAL (TV-014 a TV-019) — Eje 1
+  // =========================================================================
+
+  // TV-014: Unidades móviles de producción operativas
+  {
+    "id": "SCIC-268",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-014",
+    "nombre": "Unidades móviles de producción operativas",
+    "descripcion": "Unidades móviles HD/DSNG en funcionamiento para coberturas en campo.",
+    "variables": "Operativas / Totales",
+    "formula": "(Operativas/Total)*100",
+    "frecuencia": "Semanal"
+  },
+  {
+    "id": "SCIC-269",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-014",
+    "nombre": "Unidades móviles de producción operativas",
+    "descripcion": "Unidades móviles HD/DSNG en funcionamiento para coberturas en campo.",
+    "variables": "Operativas / Totales",
+    "formula": "(Operativas/Total)*100",
+    "frecuencia": "Semanal"
+  },
+  {
+    "id": "SCIC-270",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-014",
+    "nombre": "Unidades móviles de producción operativas",
+    "descripcion": "Unidades móviles HD/DSNG en funcionamiento para coberturas en campo.",
+    "variables": "Operativas / Totales",
+    "formula": "(Operativas/Total)*100",
+    "frecuencia": "Semanal"
+  },
+  {
+    "id": "SCIC-271",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-014",
+    "nombre": "Unidades móviles de producción operativas",
+    "descripcion": "Unidades móviles HD/DSNG en funcionamiento para coberturas en campo.",
+    "variables": "Operativas / Totales",
+    "formula": "(Operativas/Total)*100",
+    "frecuencia": "Semanal"
+  },
+
+  // TV-015: Cámaras de producción disponibles
+  {
+    "id": "SCIC-272",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-015",
+    "nombre": "Cámaras de producción disponibles",
+    "descripcion": "Cámaras de estudio 4K, ENG y portátiles en inventario operativo.",
+    "variables": "Disponibles / Totales",
+    "formula": "(Disponibles/Total)*100",
+    "frecuencia": "Semanal"
+  },
+  {
+    "id": "SCIC-273",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-015",
+    "nombre": "Cámaras de producción disponibles",
+    "descripcion": "Cámaras de estudio 4K, ENG y portátiles en inventario operativo.",
+    "variables": "Disponibles / Totales",
+    "formula": "(Disponibles/Total)*100",
+    "frecuencia": "Semanal"
+  },
+  {
+    "id": "SCIC-274",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-015",
+    "nombre": "Cámaras de producción disponibles",
+    "descripcion": "Cámaras de estudio 4K, ENG y portátiles en inventario operativo.",
+    "variables": "Disponibles / Totales",
+    "formula": "(Disponibles/Total)*100",
+    "frecuencia": "Semanal"
+  },
+  {
+    "id": "SCIC-275",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-015",
+    "nombre": "Cámaras de producción disponibles",
+    "descripcion": "Cámaras de estudio 4K, ENG y portátiles en inventario operativo.",
+    "variables": "Disponibles / Totales",
+    "formula": "(Disponibles/Total)*100",
+    "frecuencia": "Semanal"
+  },
+
+  // TV-016: Equipos de edición operativos
+  {
+    "id": "SCIC-276",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-016",
+    "nombre": "Equipos de edición operativos",
+    "descripcion": "Suites de edición no lineal conectadas a almacenamiento central (SAN/NAS).",
+    "variables": "Operativos / Totales",
+    "formula": "(Operativos/Total)*100",
+    "frecuencia": "Semanal"
+  },
+  {
+    "id": "SCIC-277",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-016",
+    "nombre": "Equipos de edición operativos",
+    "descripcion": "Suites de edición no lineal conectadas a almacenamiento central (SAN/NAS).",
+    "variables": "Operativos / Totales",
+    "formula": "(Operativos/Total)*100",
+    "frecuencia": "Semanal"
+  },
+  {
+    "id": "SCIC-278",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-016",
+    "nombre": "Equipos de edición operativos",
+    "descripcion": "Suites de edición no lineal conectadas a almacenamiento central (SAN/NAS).",
+    "variables": "Operativos / Totales",
+    "formula": "(Operativos/Total)*100",
+    "frecuencia": "Semanal"
+  },
+  {
+    "id": "SCIC-279",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-016",
+    "nombre": "Equipos de edición operativos",
+    "descripcion": "Suites de edición no lineal conectadas a almacenamiento central (SAN/NAS).",
+    "variables": "Operativos / Totales",
+    "formula": "(Operativos/Total)*100",
+    "frecuencia": "Semanal"
+  },
+
+  // TV-017: Plantas de emergencia
+  {
+    "id": "SCIC-280",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-017",
+    "nombre": "Plantas de emergencia",
+    "descripcion": "Grupos electrógenos operativos para redundancia eléctrica.",
+    "variables": "Operativas / Totales",
+    "formula": "(Operativas/Total)*100",
+    "frecuencia": "Semanal"
+  },
+  {
+    "id": "SCIC-281",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-017",
+    "nombre": "Plantas de emergencia",
+    "descripcion": "Grupos electrógenos operativos para redundancia eléctrica.",
+    "variables": "Operativas / Totales",
+    "formula": "(Operativas/Total)*100",
+    "frecuencia": "Semanal"
+  },
+  {
+    "id": "SCIC-282",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-017",
+    "nombre": "Plantas de emergencia",
+    "descripcion": "Grupos electrógenos operativos para redundancia eléctrica.",
+    "variables": "Operativas / Totales",
+    "formula": "(Operativas/Total)*100",
+    "frecuencia": "Semanal"
+  },
+  {
+    "id": "SCIC-283",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-017",
+    "nombre": "Plantas de emergencia",
+    "descripcion": "Grupos electrógenos operativos para redundancia eléctrica.",
+    "variables": "Operativas / Totales",
+    "formula": "(Operativas/Total)*100",
+    "frecuencia": "Semanal"
+  },
+
+  // TV-018: Personal técnico disponible
+  {
+    "id": "SCIC-284",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-018",
+    "nombre": "Personal técnico disponible",
+    "descripcion": "Camarógrafos, operadores de máster, sonidistas, directores y personal de apoyo técnico.",
+    "variables": "Disponibles / Plantilla total",
+    "formula": "(Disponibles/Total)*100",
+    "frecuencia": "Semanal"
+  },
+  {
+    "id": "SCIC-285",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-018",
+    "nombre": "Personal técnico disponible",
+    "descripcion": "Camarógrafos, operadores de máster, sonidistas, directores y personal de apoyo técnico.",
+    "variables": "Disponibles / Plantilla total",
+    "formula": "(Disponibles/Total)*100",
+    "frecuencia": "Semanal"
+  },
+  {
+    "id": "SCIC-286",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-018",
+    "nombre": "Personal técnico disponible",
+    "descripcion": "Camarógrafos, operadores de máster, sonidistas, directores y personal de apoyo técnico.",
+    "variables": "Disponibles / Plantilla total",
+    "formula": "(Disponibles/Total)*100",
+    "frecuencia": "Semanal"
+  },
+  {
+    "id": "SCIC-287",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-018",
+    "nombre": "Personal técnico disponible",
+    "descripcion": "Camarógrafos, operadores de máster, sonidistas, directores y personal de apoyo técnico.",
+    "variables": "Disponibles / Plantilla total",
+    "formula": "(Disponibles/Total)*100",
+    "frecuencia": "Semanal"
+  },
+
+  // TV-019: Personal en campo (producción)
+  {
+    "id": "SCIC-288",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-019",
+    "nombre": "Personal en campo (producción)",
+    "descripcion": "Periodistas, reporteros gráficos, productores y asistentes desplegados en coberturas.",
+    "variables": "Desplegados",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+  {
+    "id": "SCIC-289",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-019",
+    "nombre": "Personal en campo (producción)",
+    "descripcion": "Periodistas, reporteros gráficos, productores y asistentes desplegados en coberturas.",
+    "variables": "Desplegados",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+  {
+    "id": "SCIC-290",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-019",
+    "nombre": "Personal en campo (producción)",
+    "descripcion": "Periodistas, reporteros gráficos, productores y asistentes desplegados en coberturas.",
+    "variables": "Desplegados",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+  {
+    "id": "SCIC-291",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Equipamiento y Logística Audiovisual",
+    "codigo": "TV-019",
+    "nombre": "Personal en campo (producción)",
+    "descripcion": "Periodistas, reporteros gráficos, productores y asistentes desplegados en coberturas.",
+    "variables": "Desplegados",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  // =========================================================================
+  // REDES SOCIALES — PRODUCCIÓN TÁCTICA Y RED DE CREADORES ALIADOS (RED-002 a RED-016)
+  // Fuente: Indicadores_Eje 1_Medios de Comunicacion e Informacion.docx (1.E)
+  // =========================================================================
+
+  {
+    "id": "SCIC-292",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-002",
+    "nombre": "Formato video (Reels/TikTok/Shorts)",
+    "descripcion": "Piezas audiovisuales verticales cortas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-293",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-003",
+    "nombre": "Formato publicación (imagen/texto)",
+    "descripcion": "Publicaciones estáticas con texto o imagen.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-294",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-004",
+    "nombre": "Formato estático (Infografías, flyers, carruseles)",
+    "descripcion": "Piezas gráficas estáticas y carruseles informativos.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-295",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-005",
+    "nombre": "Contenido radial digitalizado",
+    "descripcion": "Contenido de radio adaptado y publicado en plataformas digitales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-296",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-006",
+    "nombre": "Pases en vivo",
+    "descripcion": "Transmisiones en directo realizadas desde redes sociales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-297",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-007",
+    "nombre": "Producción propia",
+    "descripcion": "Contenido producido íntegramente por el ente para redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-298",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-008",
+    "nombre": "Cobertura en campamentos transitorios",
+    "descripcion": "Cobertura informativa en campamentos y refugios transitorios.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-299",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-009",
+    "nombre": "Cobertura en operaciones de rescate",
+    "descripcion": "Cobertura informativa en operaciones de rescate y emergencias.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-300",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-010",
+    "nombre": "Piezas pautadas (Ley Resorte)",
+    "descripcion": "Piezas publicitarias pautadas conforme a la Ley Resorte.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-301",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-011",
+    "nombre": "Investigaciones especiales",
+    "descripcion": "Investigaciones periodísticas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-302",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-012",
+    "nombre": "Creadores activos",
+    "descripcion": "Creadores de contenido aliados activos en la red de difusión.",
+    "variables": "Creadores",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-303",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-013",
+    "nombre": "Vistas generadas por difusión en redes aliadas",
+    "descripcion": "Vistas obtenidas por co-publicación en cuentas aliadas.",
+    "variables": "Vistas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-304",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-014",
+    "nombre": "Articulación con medios privados",
+    "descripcion": "Medios privados articulados para difusión conjunta.",
+    "variables": "Medios",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-305",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-015",
+    "nombre": "Campañas colaborativas",
+    "descripcion": "Campañas ejecutadas de forma conjunta con aliados.",
+    "variables": "Campañas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-306",
+    "eje": "Eje 1",
+    "ente": "Fundación Televisora Venezolana Social (TVES)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-016",
+    "nombre": "Hashtags monitorizados",
+    "descripcion": "Hashtags bajo monitoreo y análisis de tendencia.",
+    "variables": "Hashtags",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-307",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-002",
+    "nombre": "Formato video (Reels/TikTok/Shorts)",
+    "descripcion": "Piezas audiovisuales verticales cortas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-308",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-003",
+    "nombre": "Formato publicación (imagen/texto)",
+    "descripcion": "Publicaciones estáticas con texto o imagen.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-309",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-004",
+    "nombre": "Formato estático (Infografías, flyers, carruseles)",
+    "descripcion": "Piezas gráficas estáticas y carruseles informativos.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-310",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-005",
+    "nombre": "Contenido radial digitalizado",
+    "descripcion": "Contenido de radio adaptado y publicado en plataformas digitales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-311",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-006",
+    "nombre": "Pases en vivo",
+    "descripcion": "Transmisiones en directo realizadas desde redes sociales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-312",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-007",
+    "nombre": "Producción propia",
+    "descripcion": "Contenido producido íntegramente por el ente para redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-313",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-008",
+    "nombre": "Cobertura en campamentos transitorios",
+    "descripcion": "Cobertura informativa en campamentos y refugios transitorios.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-314",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-009",
+    "nombre": "Cobertura en operaciones de rescate",
+    "descripcion": "Cobertura informativa en operaciones de rescate y emergencias.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-315",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-010",
+    "nombre": "Piezas pautadas (Ley Resorte)",
+    "descripcion": "Piezas publicitarias pautadas conforme a la Ley Resorte.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-316",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-011",
+    "nombre": "Investigaciones especiales",
+    "descripcion": "Investigaciones periodísticas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-317",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-012",
+    "nombre": "Creadores activos",
+    "descripcion": "Creadores de contenido aliados activos en la red de difusión.",
+    "variables": "Creadores",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-318",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-013",
+    "nombre": "Vistas generadas por difusión en redes aliadas",
+    "descripcion": "Vistas obtenidas por co-publicación en cuentas aliadas.",
+    "variables": "Vistas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-319",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-014",
+    "nombre": "Articulación con medios privados",
+    "descripcion": "Medios privados articulados para difusión conjunta.",
+    "variables": "Medios",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-320",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-015",
+    "nombre": "Campañas colaborativas",
+    "descripcion": "Campañas ejecutadas de forma conjunta con aliados.",
+    "variables": "Campañas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-321",
+    "eje": "Eje 1",
+    "ente": "Fundación Ávila TV",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-016",
+    "nombre": "Hashtags monitorizados",
+    "descripcion": "Hashtags bajo monitoreo y análisis de tendencia.",
+    "variables": "Hashtags",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-322",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-002",
+    "nombre": "Formato video (Reels/TikTok/Shorts)",
+    "descripcion": "Piezas audiovisuales verticales cortas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-323",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-003",
+    "nombre": "Formato publicación (imagen/texto)",
+    "descripcion": "Publicaciones estáticas con texto o imagen.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-324",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-004",
+    "nombre": "Formato estático (Infografías, flyers, carruseles)",
+    "descripcion": "Piezas gráficas estáticas y carruseles informativos.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-325",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-005",
+    "nombre": "Contenido radial digitalizado",
+    "descripcion": "Contenido de radio adaptado y publicado en plataformas digitales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-326",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-006",
+    "nombre": "Pases en vivo",
+    "descripcion": "Transmisiones en directo realizadas desde redes sociales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-327",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-007",
+    "nombre": "Producción propia",
+    "descripcion": "Contenido producido íntegramente por el ente para redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-328",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-008",
+    "nombre": "Cobertura en campamentos transitorios",
+    "descripcion": "Cobertura informativa en campamentos y refugios transitorios.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-329",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-009",
+    "nombre": "Cobertura en operaciones de rescate",
+    "descripcion": "Cobertura informativa en operaciones de rescate y emergencias.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-330",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-010",
+    "nombre": "Piezas pautadas (Ley Resorte)",
+    "descripcion": "Piezas publicitarias pautadas conforme a la Ley Resorte.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-331",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-011",
+    "nombre": "Investigaciones especiales",
+    "descripcion": "Investigaciones periodísticas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-332",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-012",
+    "nombre": "Creadores activos",
+    "descripcion": "Creadores de contenido aliados activos en la red de difusión.",
+    "variables": "Creadores",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-333",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-013",
+    "nombre": "Vistas generadas por difusión en redes aliadas",
+    "descripcion": "Vistas obtenidas por co-publicación en cuentas aliadas.",
+    "variables": "Vistas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-334",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-014",
+    "nombre": "Articulación con medios privados",
+    "descripcion": "Medios privados articulados para difusión conjunta.",
+    "variables": "Medios",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-335",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-015",
+    "nombre": "Campañas colaborativas",
+    "descripcion": "Campañas ejecutadas de forma conjunta con aliados.",
+    "variables": "Campañas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-336",
+    "eje": "Eje 1",
+    "ente": "C.A. Venezolana de Televisión (C.A.V.T.V)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-016",
+    "nombre": "Hashtags monitorizados",
+    "descripcion": "Hashtags bajo monitoreo y análisis de tendencia.",
+    "variables": "Hashtags",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-337",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-002",
+    "nombre": "Formato video (Reels/TikTok/Shorts)",
+    "descripcion": "Piezas audiovisuales verticales cortas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-338",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-003",
+    "nombre": "Formato publicación (imagen/texto)",
+    "descripcion": "Publicaciones estáticas con texto o imagen.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-339",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-004",
+    "nombre": "Formato estático (Infografías, flyers, carruseles)",
+    "descripcion": "Piezas gráficas estáticas y carruseles informativos.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-340",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-005",
+    "nombre": "Contenido radial digitalizado",
+    "descripcion": "Contenido de radio adaptado y publicado en plataformas digitales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-341",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-006",
+    "nombre": "Pases en vivo",
+    "descripcion": "Transmisiones en directo realizadas desde redes sociales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-342",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-007",
+    "nombre": "Producción propia",
+    "descripcion": "Contenido producido íntegramente por el ente para redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-343",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-008",
+    "nombre": "Cobertura en campamentos transitorios",
+    "descripcion": "Cobertura informativa en campamentos y refugios transitorios.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-344",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-009",
+    "nombre": "Cobertura en operaciones de rescate",
+    "descripcion": "Cobertura informativa en operaciones de rescate y emergencias.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-345",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-010",
+    "nombre": "Piezas pautadas (Ley Resorte)",
+    "descripcion": "Piezas publicitarias pautadas conforme a la Ley Resorte.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-346",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-011",
+    "nombre": "Investigaciones especiales",
+    "descripcion": "Investigaciones periodísticas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-347",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-012",
+    "nombre": "Creadores activos",
+    "descripcion": "Creadores de contenido aliados activos en la red de difusión.",
+    "variables": "Creadores",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-348",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-013",
+    "nombre": "Vistas generadas por difusión en redes aliadas",
+    "descripcion": "Vistas obtenidas por co-publicación en cuentas aliadas.",
+    "variables": "Vistas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-349",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-014",
+    "nombre": "Articulación con medios privados",
+    "descripcion": "Medios privados articulados para difusión conjunta.",
+    "variables": "Medios",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-350",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-015",
+    "nombre": "Campañas colaborativas",
+    "descripcion": "Campañas ejecutadas de forma conjunta con aliados.",
+    "variables": "Campañas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-351",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur (TELESUR)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-016",
+    "nombre": "Hashtags monitorizados",
+    "descripcion": "Hashtags bajo monitoreo y análisis de tendencia.",
+    "variables": "Hashtags",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-352",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur Venezuela, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-002",
+    "nombre": "Formato video (Reels/TikTok/Shorts)",
+    "descripcion": "Piezas audiovisuales verticales cortas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-353",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur Venezuela, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-003",
+    "nombre": "Formato publicación (imagen/texto)",
+    "descripcion": "Publicaciones estáticas con texto o imagen.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-354",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur Venezuela, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-004",
+    "nombre": "Formato estático (Infografías, flyers, carruseles)",
+    "descripcion": "Piezas gráficas estáticas y carruseles informativos.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-355",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur Venezuela, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-005",
+    "nombre": "Contenido radial digitalizado",
+    "descripcion": "Contenido de radio adaptado y publicado en plataformas digitales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-356",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur Venezuela, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-006",
+    "nombre": "Pases en vivo",
+    "descripcion": "Transmisiones en directo realizadas desde redes sociales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-357",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur Venezuela, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-007",
+    "nombre": "Producción propia",
+    "descripcion": "Contenido producido íntegramente por el ente para redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-358",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur Venezuela, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-008",
+    "nombre": "Cobertura en campamentos transitorios",
+    "descripcion": "Cobertura informativa en campamentos y refugios transitorios.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-359",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur Venezuela, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-009",
+    "nombre": "Cobertura en operaciones de rescate",
+    "descripcion": "Cobertura informativa en operaciones de rescate y emergencias.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-360",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur Venezuela, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-010",
+    "nombre": "Piezas pautadas (Ley Resorte)",
+    "descripcion": "Piezas publicitarias pautadas conforme a la Ley Resorte.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-361",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur Venezuela, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-011",
+    "nombre": "Investigaciones especiales",
+    "descripcion": "Investigaciones periodísticas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-362",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur Venezuela, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-012",
+    "nombre": "Creadores activos",
+    "descripcion": "Creadores de contenido aliados activos en la red de difusión.",
+    "variables": "Creadores",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-363",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur Venezuela, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-013",
+    "nombre": "Vistas generadas por difusión en redes aliadas",
+    "descripcion": "Vistas obtenidas por co-publicación en cuentas aliadas.",
+    "variables": "Vistas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-364",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur Venezuela, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-014",
+    "nombre": "Articulación con medios privados",
+    "descripcion": "Medios privados articulados para difusión conjunta.",
+    "variables": "Medios",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-365",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur Venezuela, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-015",
+    "nombre": "Campañas colaborativas",
+    "descripcion": "Campañas ejecutadas de forma conjunta con aliados.",
+    "variables": "Campañas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-366",
+    "eje": "Eje 1",
+    "ente": "La Nueva Televisión del Sur Venezuela, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-016",
+    "nombre": "Hashtags monitorizados",
+    "descripcion": "Hashtags bajo monitoreo y análisis de tendencia.",
+    "variables": "Hashtags",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-367",
+    "eje": "Eje 1",
+    "ente": "Radio Mundial, C.A. (YVKE)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-002",
+    "nombre": "Formato video (Reels/TikTok/Shorts)",
+    "descripcion": "Piezas audiovisuales verticales cortas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-368",
+    "eje": "Eje 1",
+    "ente": "Radio Mundial, C.A. (YVKE)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-003",
+    "nombre": "Formato publicación (imagen/texto)",
+    "descripcion": "Publicaciones estáticas con texto o imagen.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-369",
+    "eje": "Eje 1",
+    "ente": "Radio Mundial, C.A. (YVKE)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-004",
+    "nombre": "Formato estático (Infografías, flyers, carruseles)",
+    "descripcion": "Piezas gráficas estáticas y carruseles informativos.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-370",
+    "eje": "Eje 1",
+    "ente": "Radio Mundial, C.A. (YVKE)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-005",
+    "nombre": "Contenido radial digitalizado",
+    "descripcion": "Contenido de radio adaptado y publicado en plataformas digitales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-371",
+    "eje": "Eje 1",
+    "ente": "Radio Mundial, C.A. (YVKE)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-006",
+    "nombre": "Pases en vivo",
+    "descripcion": "Transmisiones en directo realizadas desde redes sociales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-372",
+    "eje": "Eje 1",
+    "ente": "Radio Mundial, C.A. (YVKE)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-007",
+    "nombre": "Producción propia",
+    "descripcion": "Contenido producido íntegramente por el ente para redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-373",
+    "eje": "Eje 1",
+    "ente": "Radio Mundial, C.A. (YVKE)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-008",
+    "nombre": "Cobertura en campamentos transitorios",
+    "descripcion": "Cobertura informativa en campamentos y refugios transitorios.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-374",
+    "eje": "Eje 1",
+    "ente": "Radio Mundial, C.A. (YVKE)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-009",
+    "nombre": "Cobertura en operaciones de rescate",
+    "descripcion": "Cobertura informativa en operaciones de rescate y emergencias.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-375",
+    "eje": "Eje 1",
+    "ente": "Radio Mundial, C.A. (YVKE)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-010",
+    "nombre": "Piezas pautadas (Ley Resorte)",
+    "descripcion": "Piezas publicitarias pautadas conforme a la Ley Resorte.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-376",
+    "eje": "Eje 1",
+    "ente": "Radio Mundial, C.A. (YVKE)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-011",
+    "nombre": "Investigaciones especiales",
+    "descripcion": "Investigaciones periodísticas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-377",
+    "eje": "Eje 1",
+    "ente": "Radio Mundial, C.A. (YVKE)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-012",
+    "nombre": "Creadores activos",
+    "descripcion": "Creadores de contenido aliados activos en la red de difusión.",
+    "variables": "Creadores",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-378",
+    "eje": "Eje 1",
+    "ente": "Radio Mundial, C.A. (YVKE)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-013",
+    "nombre": "Vistas generadas por difusión en redes aliadas",
+    "descripcion": "Vistas obtenidas por co-publicación en cuentas aliadas.",
+    "variables": "Vistas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-379",
+    "eje": "Eje 1",
+    "ente": "Radio Mundial, C.A. (YVKE)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-014",
+    "nombre": "Articulación con medios privados",
+    "descripcion": "Medios privados articulados para difusión conjunta.",
+    "variables": "Medios",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-380",
+    "eje": "Eje 1",
+    "ente": "Radio Mundial, C.A. (YVKE)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-015",
+    "nombre": "Campañas colaborativas",
+    "descripcion": "Campañas ejecutadas de forma conjunta con aliados.",
+    "variables": "Campañas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-381",
+    "eje": "Eje 1",
+    "ente": "Radio Mundial, C.A. (YVKE)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-016",
+    "nombre": "Hashtags monitorizados",
+    "descripcion": "Hashtags bajo monitoreo y análisis de tendencia.",
+    "variables": "Hashtags",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-382",
+    "eje": "Eje 1",
+    "ente": "Radio Zulia, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-002",
+    "nombre": "Formato video (Reels/TikTok/Shorts)",
+    "descripcion": "Piezas audiovisuales verticales cortas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-383",
+    "eje": "Eje 1",
+    "ente": "Radio Zulia, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-003",
+    "nombre": "Formato publicación (imagen/texto)",
+    "descripcion": "Publicaciones estáticas con texto o imagen.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-384",
+    "eje": "Eje 1",
+    "ente": "Radio Zulia, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-004",
+    "nombre": "Formato estático (Infografías, flyers, carruseles)",
+    "descripcion": "Piezas gráficas estáticas y carruseles informativos.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-385",
+    "eje": "Eje 1",
+    "ente": "Radio Zulia, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-005",
+    "nombre": "Contenido radial digitalizado",
+    "descripcion": "Contenido de radio adaptado y publicado en plataformas digitales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-386",
+    "eje": "Eje 1",
+    "ente": "Radio Zulia, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-006",
+    "nombre": "Pases en vivo",
+    "descripcion": "Transmisiones en directo realizadas desde redes sociales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-387",
+    "eje": "Eje 1",
+    "ente": "Radio Zulia, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-007",
+    "nombre": "Producción propia",
+    "descripcion": "Contenido producido íntegramente por el ente para redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-388",
+    "eje": "Eje 1",
+    "ente": "Radio Zulia, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-008",
+    "nombre": "Cobertura en campamentos transitorios",
+    "descripcion": "Cobertura informativa en campamentos y refugios transitorios.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-389",
+    "eje": "Eje 1",
+    "ente": "Radio Zulia, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-009",
+    "nombre": "Cobertura en operaciones de rescate",
+    "descripcion": "Cobertura informativa en operaciones de rescate y emergencias.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-390",
+    "eje": "Eje 1",
+    "ente": "Radio Zulia, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-010",
+    "nombre": "Piezas pautadas (Ley Resorte)",
+    "descripcion": "Piezas publicitarias pautadas conforme a la Ley Resorte.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-391",
+    "eje": "Eje 1",
+    "ente": "Radio Zulia, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-011",
+    "nombre": "Investigaciones especiales",
+    "descripcion": "Investigaciones periodísticas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-392",
+    "eje": "Eje 1",
+    "ente": "Radio Zulia, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-012",
+    "nombre": "Creadores activos",
+    "descripcion": "Creadores de contenido aliados activos en la red de difusión.",
+    "variables": "Creadores",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-393",
+    "eje": "Eje 1",
+    "ente": "Radio Zulia, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-013",
+    "nombre": "Vistas generadas por difusión en redes aliadas",
+    "descripcion": "Vistas obtenidas por co-publicación en cuentas aliadas.",
+    "variables": "Vistas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-394",
+    "eje": "Eje 1",
+    "ente": "Radio Zulia, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-014",
+    "nombre": "Articulación con medios privados",
+    "descripcion": "Medios privados articulados para difusión conjunta.",
+    "variables": "Medios",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-395",
+    "eje": "Eje 1",
+    "ente": "Radio Zulia, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-015",
+    "nombre": "Campañas colaborativas",
+    "descripcion": "Campañas ejecutadas de forma conjunta con aliados.",
+    "variables": "Campañas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-396",
+    "eje": "Eje 1",
+    "ente": "Radio Zulia, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-016",
+    "nombre": "Hashtags monitorizados",
+    "descripcion": "Hashtags bajo monitoreo y análisis de tendencia.",
+    "variables": "Hashtags",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-397",
+    "eje": "Eje 1",
+    "ente": "Radio Margarita, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-002",
+    "nombre": "Formato video (Reels/TikTok/Shorts)",
+    "descripcion": "Piezas audiovisuales verticales cortas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-398",
+    "eje": "Eje 1",
+    "ente": "Radio Margarita, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-003",
+    "nombre": "Formato publicación (imagen/texto)",
+    "descripcion": "Publicaciones estáticas con texto o imagen.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-399",
+    "eje": "Eje 1",
+    "ente": "Radio Margarita, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-004",
+    "nombre": "Formato estático (Infografías, flyers, carruseles)",
+    "descripcion": "Piezas gráficas estáticas y carruseles informativos.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-400",
+    "eje": "Eje 1",
+    "ente": "Radio Margarita, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-005",
+    "nombre": "Contenido radial digitalizado",
+    "descripcion": "Contenido de radio adaptado y publicado en plataformas digitales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-401",
+    "eje": "Eje 1",
+    "ente": "Radio Margarita, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-006",
+    "nombre": "Pases en vivo",
+    "descripcion": "Transmisiones en directo realizadas desde redes sociales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-402",
+    "eje": "Eje 1",
+    "ente": "Radio Margarita, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-007",
+    "nombre": "Producción propia",
+    "descripcion": "Contenido producido íntegramente por el ente para redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-403",
+    "eje": "Eje 1",
+    "ente": "Radio Margarita, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-008",
+    "nombre": "Cobertura en campamentos transitorios",
+    "descripcion": "Cobertura informativa en campamentos y refugios transitorios.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-404",
+    "eje": "Eje 1",
+    "ente": "Radio Margarita, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-009",
+    "nombre": "Cobertura en operaciones de rescate",
+    "descripcion": "Cobertura informativa en operaciones de rescate y emergencias.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-405",
+    "eje": "Eje 1",
+    "ente": "Radio Margarita, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-010",
+    "nombre": "Piezas pautadas (Ley Resorte)",
+    "descripcion": "Piezas publicitarias pautadas conforme a la Ley Resorte.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-406",
+    "eje": "Eje 1",
+    "ente": "Radio Margarita, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-011",
+    "nombre": "Investigaciones especiales",
+    "descripcion": "Investigaciones periodísticas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-407",
+    "eje": "Eje 1",
+    "ente": "Radio Margarita, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-012",
+    "nombre": "Creadores activos",
+    "descripcion": "Creadores de contenido aliados activos en la red de difusión.",
+    "variables": "Creadores",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-408",
+    "eje": "Eje 1",
+    "ente": "Radio Margarita, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-013",
+    "nombre": "Vistas generadas por difusión en redes aliadas",
+    "descripcion": "Vistas obtenidas por co-publicación en cuentas aliadas.",
+    "variables": "Vistas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-409",
+    "eje": "Eje 1",
+    "ente": "Radio Margarita, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-014",
+    "nombre": "Articulación con medios privados",
+    "descripcion": "Medios privados articulados para difusión conjunta.",
+    "variables": "Medios",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-410",
+    "eje": "Eje 1",
+    "ente": "Radio Margarita, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-015",
+    "nombre": "Campañas colaborativas",
+    "descripcion": "Campañas ejecutadas de forma conjunta con aliados.",
+    "variables": "Campañas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-411",
+    "eje": "Eje 1",
+    "ente": "Radio Margarita, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-016",
+    "nombre": "Hashtags monitorizados",
+    "descripcion": "Hashtags bajo monitoreo y análisis de tendencia.",
+    "variables": "Hashtags",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-412",
+    "eje": "Eje 1",
+    "ente": "Radio Los Andes, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-002",
+    "nombre": "Formato video (Reels/TikTok/Shorts)",
+    "descripcion": "Piezas audiovisuales verticales cortas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-413",
+    "eje": "Eje 1",
+    "ente": "Radio Los Andes, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-003",
+    "nombre": "Formato publicación (imagen/texto)",
+    "descripcion": "Publicaciones estáticas con texto o imagen.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-414",
+    "eje": "Eje 1",
+    "ente": "Radio Los Andes, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-004",
+    "nombre": "Formato estático (Infografías, flyers, carruseles)",
+    "descripcion": "Piezas gráficas estáticas y carruseles informativos.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-415",
+    "eje": "Eje 1",
+    "ente": "Radio Los Andes, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-005",
+    "nombre": "Contenido radial digitalizado",
+    "descripcion": "Contenido de radio adaptado y publicado en plataformas digitales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-416",
+    "eje": "Eje 1",
+    "ente": "Radio Los Andes, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-006",
+    "nombre": "Pases en vivo",
+    "descripcion": "Transmisiones en directo realizadas desde redes sociales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-417",
+    "eje": "Eje 1",
+    "ente": "Radio Los Andes, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-007",
+    "nombre": "Producción propia",
+    "descripcion": "Contenido producido íntegramente por el ente para redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-418",
+    "eje": "Eje 1",
+    "ente": "Radio Los Andes, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-008",
+    "nombre": "Cobertura en campamentos transitorios",
+    "descripcion": "Cobertura informativa en campamentos y refugios transitorios.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-419",
+    "eje": "Eje 1",
+    "ente": "Radio Los Andes, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-009",
+    "nombre": "Cobertura en operaciones de rescate",
+    "descripcion": "Cobertura informativa en operaciones de rescate y emergencias.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-420",
+    "eje": "Eje 1",
+    "ente": "Radio Los Andes, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-010",
+    "nombre": "Piezas pautadas (Ley Resorte)",
+    "descripcion": "Piezas publicitarias pautadas conforme a la Ley Resorte.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-421",
+    "eje": "Eje 1",
+    "ente": "Radio Los Andes, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-011",
+    "nombre": "Investigaciones especiales",
+    "descripcion": "Investigaciones periodísticas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-422",
+    "eje": "Eje 1",
+    "ente": "Radio Los Andes, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-012",
+    "nombre": "Creadores activos",
+    "descripcion": "Creadores de contenido aliados activos en la red de difusión.",
+    "variables": "Creadores",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-423",
+    "eje": "Eje 1",
+    "ente": "Radio Los Andes, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-013",
+    "nombre": "Vistas generadas por difusión en redes aliadas",
+    "descripcion": "Vistas obtenidas por co-publicación en cuentas aliadas.",
+    "variables": "Vistas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-424",
+    "eje": "Eje 1",
+    "ente": "Radio Los Andes, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-014",
+    "nombre": "Articulación con medios privados",
+    "descripcion": "Medios privados articulados para difusión conjunta.",
+    "variables": "Medios",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-425",
+    "eje": "Eje 1",
+    "ente": "Radio Los Andes, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-015",
+    "nombre": "Campañas colaborativas",
+    "descripcion": "Campañas ejecutadas de forma conjunta con aliados.",
+    "variables": "Campañas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-426",
+    "eje": "Eje 1",
+    "ente": "Radio Los Andes, C.A.",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-016",
+    "nombre": "Hashtags monitorizados",
+    "descripcion": "Hashtags bajo monitoreo y análisis de tendencia.",
+    "variables": "Hashtags",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-427",
+    "eje": "Eje 1",
+    "ente": "Radio Nacional de Venezuela, C.A. (RNV)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-002",
+    "nombre": "Formato video (Reels/TikTok/Shorts)",
+    "descripcion": "Piezas audiovisuales verticales cortas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-428",
+    "eje": "Eje 1",
+    "ente": "Radio Nacional de Venezuela, C.A. (RNV)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-003",
+    "nombre": "Formato publicación (imagen/texto)",
+    "descripcion": "Publicaciones estáticas con texto o imagen.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-429",
+    "eje": "Eje 1",
+    "ente": "Radio Nacional de Venezuela, C.A. (RNV)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-004",
+    "nombre": "Formato estático (Infografías, flyers, carruseles)",
+    "descripcion": "Piezas gráficas estáticas y carruseles informativos.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-430",
+    "eje": "Eje 1",
+    "ente": "Radio Nacional de Venezuela, C.A. (RNV)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-005",
+    "nombre": "Contenido radial digitalizado",
+    "descripcion": "Contenido de radio adaptado y publicado en plataformas digitales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-431",
+    "eje": "Eje 1",
+    "ente": "Radio Nacional de Venezuela, C.A. (RNV)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-006",
+    "nombre": "Pases en vivo",
+    "descripcion": "Transmisiones en directo realizadas desde redes sociales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-432",
+    "eje": "Eje 1",
+    "ente": "Radio Nacional de Venezuela, C.A. (RNV)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-007",
+    "nombre": "Producción propia",
+    "descripcion": "Contenido producido íntegramente por el ente para redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-433",
+    "eje": "Eje 1",
+    "ente": "Radio Nacional de Venezuela, C.A. (RNV)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-008",
+    "nombre": "Cobertura en campamentos transitorios",
+    "descripcion": "Cobertura informativa en campamentos y refugios transitorios.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-434",
+    "eje": "Eje 1",
+    "ente": "Radio Nacional de Venezuela, C.A. (RNV)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-009",
+    "nombre": "Cobertura en operaciones de rescate",
+    "descripcion": "Cobertura informativa en operaciones de rescate y emergencias.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-435",
+    "eje": "Eje 1",
+    "ente": "Radio Nacional de Venezuela, C.A. (RNV)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-010",
+    "nombre": "Piezas pautadas (Ley Resorte)",
+    "descripcion": "Piezas publicitarias pautadas conforme a la Ley Resorte.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-436",
+    "eje": "Eje 1",
+    "ente": "Radio Nacional de Venezuela, C.A. (RNV)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-011",
+    "nombre": "Investigaciones especiales",
+    "descripcion": "Investigaciones periodísticas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-437",
+    "eje": "Eje 1",
+    "ente": "Radio Nacional de Venezuela, C.A. (RNV)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-012",
+    "nombre": "Creadores activos",
+    "descripcion": "Creadores de contenido aliados activos en la red de difusión.",
+    "variables": "Creadores",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-438",
+    "eje": "Eje 1",
+    "ente": "Radio Nacional de Venezuela, C.A. (RNV)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-013",
+    "nombre": "Vistas generadas por difusión en redes aliadas",
+    "descripcion": "Vistas obtenidas por co-publicación en cuentas aliadas.",
+    "variables": "Vistas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-439",
+    "eje": "Eje 1",
+    "ente": "Radio Nacional de Venezuela, C.A. (RNV)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-014",
+    "nombre": "Articulación con medios privados",
+    "descripcion": "Medios privados articulados para difusión conjunta.",
+    "variables": "Medios",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-440",
+    "eje": "Eje 1",
+    "ente": "Radio Nacional de Venezuela, C.A. (RNV)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-015",
+    "nombre": "Campañas colaborativas",
+    "descripcion": "Campañas ejecutadas de forma conjunta con aliados.",
+    "variables": "Campañas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-441",
+    "eje": "Eje 1",
+    "ente": "Radio Nacional de Venezuela, C.A. (RNV)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-016",
+    "nombre": "Hashtags monitorizados",
+    "descripcion": "Hashtags bajo monitoreo y análisis de tendencia.",
+    "variables": "Hashtags",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-442",
+    "eje": "Eje 1",
+    "ente": "Agencia Venezolana de Noticias, C.A. (AVN, C.A)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-002",
+    "nombre": "Formato video (Reels/TikTok/Shorts)",
+    "descripcion": "Piezas audiovisuales verticales cortas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-443",
+    "eje": "Eje 1",
+    "ente": "Agencia Venezolana de Noticias, C.A. (AVN, C.A)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-003",
+    "nombre": "Formato publicación (imagen/texto)",
+    "descripcion": "Publicaciones estáticas con texto o imagen.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-444",
+    "eje": "Eje 1",
+    "ente": "Agencia Venezolana de Noticias, C.A. (AVN, C.A)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-004",
+    "nombre": "Formato estático (Infografías, flyers, carruseles)",
+    "descripcion": "Piezas gráficas estáticas y carruseles informativos.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-445",
+    "eje": "Eje 1",
+    "ente": "Agencia Venezolana de Noticias, C.A. (AVN, C.A)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-005",
+    "nombre": "Contenido radial digitalizado",
+    "descripcion": "Contenido de radio adaptado y publicado en plataformas digitales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-446",
+    "eje": "Eje 1",
+    "ente": "Agencia Venezolana de Noticias, C.A. (AVN, C.A)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-006",
+    "nombre": "Pases en vivo",
+    "descripcion": "Transmisiones en directo realizadas desde redes sociales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-447",
+    "eje": "Eje 1",
+    "ente": "Agencia Venezolana de Noticias, C.A. (AVN, C.A)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-007",
+    "nombre": "Producción propia",
+    "descripcion": "Contenido producido íntegramente por el ente para redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-448",
+    "eje": "Eje 1",
+    "ente": "Agencia Venezolana de Noticias, C.A. (AVN, C.A)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-008",
+    "nombre": "Cobertura en campamentos transitorios",
+    "descripcion": "Cobertura informativa en campamentos y refugios transitorios.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-449",
+    "eje": "Eje 1",
+    "ente": "Agencia Venezolana de Noticias, C.A. (AVN, C.A)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-009",
+    "nombre": "Cobertura en operaciones de rescate",
+    "descripcion": "Cobertura informativa en operaciones de rescate y emergencias.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-450",
+    "eje": "Eje 1",
+    "ente": "Agencia Venezolana de Noticias, C.A. (AVN, C.A)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-010",
+    "nombre": "Piezas pautadas (Ley Resorte)",
+    "descripcion": "Piezas publicitarias pautadas conforme a la Ley Resorte.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-451",
+    "eje": "Eje 1",
+    "ente": "Agencia Venezolana de Noticias, C.A. (AVN, C.A)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-011",
+    "nombre": "Investigaciones especiales",
+    "descripcion": "Investigaciones periodísticas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-452",
+    "eje": "Eje 1",
+    "ente": "Agencia Venezolana de Noticias, C.A. (AVN, C.A)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-012",
+    "nombre": "Creadores activos",
+    "descripcion": "Creadores de contenido aliados activos en la red de difusión.",
+    "variables": "Creadores",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-453",
+    "eje": "Eje 1",
+    "ente": "Agencia Venezolana de Noticias, C.A. (AVN, C.A)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-013",
+    "nombre": "Vistas generadas por difusión en redes aliadas",
+    "descripcion": "Vistas obtenidas por co-publicación en cuentas aliadas.",
+    "variables": "Vistas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-454",
+    "eje": "Eje 1",
+    "ente": "Agencia Venezolana de Noticias, C.A. (AVN, C.A)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-014",
+    "nombre": "Articulación con medios privados",
+    "descripcion": "Medios privados articulados para difusión conjunta.",
+    "variables": "Medios",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-455",
+    "eje": "Eje 1",
+    "ente": "Agencia Venezolana de Noticias, C.A. (AVN, C.A)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-015",
+    "nombre": "Campañas colaborativas",
+    "descripcion": "Campañas ejecutadas de forma conjunta con aliados.",
+    "variables": "Campañas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-456",
+    "eje": "Eje 1",
+    "ente": "Agencia Venezolana de Noticias, C.A. (AVN, C.A)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-016",
+    "nombre": "Hashtags monitorizados",
+    "descripcion": "Hashtags bajo monitoreo y análisis de tendencia.",
+    "variables": "Hashtags",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-457",
+    "eje": "Eje 1",
+    "ente": "La Radio del Sur, C.A. (LRDS)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-002",
+    "nombre": "Formato video (Reels/TikTok/Shorts)",
+    "descripcion": "Piezas audiovisuales verticales cortas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-458",
+    "eje": "Eje 1",
+    "ente": "La Radio del Sur, C.A. (LRDS)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-003",
+    "nombre": "Formato publicación (imagen/texto)",
+    "descripcion": "Publicaciones estáticas con texto o imagen.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-459",
+    "eje": "Eje 1",
+    "ente": "La Radio del Sur, C.A. (LRDS)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-004",
+    "nombre": "Formato estático (Infografías, flyers, carruseles)",
+    "descripcion": "Piezas gráficas estáticas y carruseles informativos.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-460",
+    "eje": "Eje 1",
+    "ente": "La Radio del Sur, C.A. (LRDS)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-005",
+    "nombre": "Contenido radial digitalizado",
+    "descripcion": "Contenido de radio adaptado y publicado en plataformas digitales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-461",
+    "eje": "Eje 1",
+    "ente": "La Radio del Sur, C.A. (LRDS)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-006",
+    "nombre": "Pases en vivo",
+    "descripcion": "Transmisiones en directo realizadas desde redes sociales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-462",
+    "eje": "Eje 1",
+    "ente": "La Radio del Sur, C.A. (LRDS)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-007",
+    "nombre": "Producción propia",
+    "descripcion": "Contenido producido íntegramente por el ente para redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-463",
+    "eje": "Eje 1",
+    "ente": "La Radio del Sur, C.A. (LRDS)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-008",
+    "nombre": "Cobertura en campamentos transitorios",
+    "descripcion": "Cobertura informativa en campamentos y refugios transitorios.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-464",
+    "eje": "Eje 1",
+    "ente": "La Radio del Sur, C.A. (LRDS)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-009",
+    "nombre": "Cobertura en operaciones de rescate",
+    "descripcion": "Cobertura informativa en operaciones de rescate y emergencias.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-465",
+    "eje": "Eje 1",
+    "ente": "La Radio del Sur, C.A. (LRDS)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-010",
+    "nombre": "Piezas pautadas (Ley Resorte)",
+    "descripcion": "Piezas publicitarias pautadas conforme a la Ley Resorte.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-466",
+    "eje": "Eje 1",
+    "ente": "La Radio del Sur, C.A. (LRDS)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-011",
+    "nombre": "Investigaciones especiales",
+    "descripcion": "Investigaciones periodísticas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-467",
+    "eje": "Eje 1",
+    "ente": "La Radio del Sur, C.A. (LRDS)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-012",
+    "nombre": "Creadores activos",
+    "descripcion": "Creadores de contenido aliados activos en la red de difusión.",
+    "variables": "Creadores",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-468",
+    "eje": "Eje 1",
+    "ente": "La Radio del Sur, C.A. (LRDS)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-013",
+    "nombre": "Vistas generadas por difusión en redes aliadas",
+    "descripcion": "Vistas obtenidas por co-publicación en cuentas aliadas.",
+    "variables": "Vistas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-469",
+    "eje": "Eje 1",
+    "ente": "La Radio del Sur, C.A. (LRDS)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-014",
+    "nombre": "Articulación con medios privados",
+    "descripcion": "Medios privados articulados para difusión conjunta.",
+    "variables": "Medios",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-470",
+    "eje": "Eje 1",
+    "ente": "La Radio del Sur, C.A. (LRDS)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-015",
+    "nombre": "Campañas colaborativas",
+    "descripcion": "Campañas ejecutadas de forma conjunta con aliados.",
+    "variables": "Campañas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-471",
+    "eje": "Eje 1",
+    "ente": "La Radio del Sur, C.A. (LRDS)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-016",
+    "nombre": "Hashtags monitorizados",
+    "descripcion": "Hashtags bajo monitoreo y análisis de tendencia.",
+    "variables": "Hashtags",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-472",
+    "eje": "Eje 1",
+    "ente": "Fundación Radio Miraflores (FRM)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-002",
+    "nombre": "Formato video (Reels/TikTok/Shorts)",
+    "descripcion": "Piezas audiovisuales verticales cortas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-473",
+    "eje": "Eje 1",
+    "ente": "Fundación Radio Miraflores (FRM)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-003",
+    "nombre": "Formato publicación (imagen/texto)",
+    "descripcion": "Publicaciones estáticas con texto o imagen.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-474",
+    "eje": "Eje 1",
+    "ente": "Fundación Radio Miraflores (FRM)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-004",
+    "nombre": "Formato estático (Infografías, flyers, carruseles)",
+    "descripcion": "Piezas gráficas estáticas y carruseles informativos.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-475",
+    "eje": "Eje 1",
+    "ente": "Fundación Radio Miraflores (FRM)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-005",
+    "nombre": "Contenido radial digitalizado",
+    "descripcion": "Contenido de radio adaptado y publicado en plataformas digitales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-476",
+    "eje": "Eje 1",
+    "ente": "Fundación Radio Miraflores (FRM)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-006",
+    "nombre": "Pases en vivo",
+    "descripcion": "Transmisiones en directo realizadas desde redes sociales.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-477",
+    "eje": "Eje 1",
+    "ente": "Fundación Radio Miraflores (FRM)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-007",
+    "nombre": "Producción propia",
+    "descripcion": "Contenido producido íntegramente por el ente para redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-478",
+    "eje": "Eje 1",
+    "ente": "Fundación Radio Miraflores (FRM)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-008",
+    "nombre": "Cobertura en campamentos transitorios",
+    "descripcion": "Cobertura informativa en campamentos y refugios transitorios.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-479",
+    "eje": "Eje 1",
+    "ente": "Fundación Radio Miraflores (FRM)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-009",
+    "nombre": "Cobertura en operaciones de rescate",
+    "descripcion": "Cobertura informativa en operaciones de rescate y emergencias.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Diaria"
+  },
+
+  {
+    "id": "SCIC-480",
+    "eje": "Eje 1",
+    "ente": "Fundación Radio Miraflores (FRM)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-010",
+    "nombre": "Piezas pautadas (Ley Resorte)",
+    "descripcion": "Piezas publicitarias pautadas conforme a la Ley Resorte.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-481",
+    "eje": "Eje 1",
+    "ente": "Fundación Radio Miraflores (FRM)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-011",
+    "nombre": "Investigaciones especiales",
+    "descripcion": "Investigaciones periodísticas publicadas en redes.",
+    "variables": "Unidades",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-482",
+    "eje": "Eje 1",
+    "ente": "Fundación Radio Miraflores (FRM)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-012",
+    "nombre": "Creadores activos",
+    "descripcion": "Creadores de contenido aliados activos en la red de difusión.",
+    "variables": "Creadores",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-483",
+    "eje": "Eje 1",
+    "ente": "Fundación Radio Miraflores (FRM)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-013",
+    "nombre": "Vistas generadas por difusión en redes aliadas",
+    "descripcion": "Vistas obtenidas por co-publicación en cuentas aliadas.",
+    "variables": "Vistas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-484",
+    "eje": "Eje 1",
+    "ente": "Fundación Radio Miraflores (FRM)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-014",
+    "nombre": "Articulación con medios privados",
+    "descripcion": "Medios privados articulados para difusión conjunta.",
+    "variables": "Medios",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-485",
+    "eje": "Eje 1",
+    "ente": "Fundación Radio Miraflores (FRM)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-015",
+    "nombre": "Campañas colaborativas",
+    "descripcion": "Campañas ejecutadas de forma conjunta con aliados.",
+    "variables": "Campañas",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
+  },
+
+  {
+    "id": "SCIC-486",
+    "eje": "Eje 1",
+    "ente": "Fundación Radio Miraflores (FRM)",
+    "dimension": "Ecosistema Redes Sociales",
+    "codigo": "RED-016",
+    "nombre": "Hashtags monitorizados",
+    "descripcion": "Hashtags bajo monitoreo y análisis de tendencia.",
+    "variables": "Hashtags",
+    "formula": "Suma",
+    "frecuencia": "Semanal"
   }
 ];

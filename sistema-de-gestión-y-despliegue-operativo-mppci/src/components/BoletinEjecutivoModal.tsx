@@ -78,8 +78,8 @@ export const BoletinEjecutivoModal: React.FC<BoletinEjecutivoModalProps> = ({
         nombre: 'C.A. Venezolana de Televisión',
         siglas: 'VTV',
         tipo: 'Eje 1: Televisión Pública',
-        responsable: 'Lic. Gabriel Morales',
-        cedula: 'V-14829301',
+        responsable: 'Operador VTV',
+        cedula: 'V-90000004',
         horaEntrega: vtvScenario === 'EXTEMPORANEO' ? 'Lunes 11:15 AM' : 'Domingo 07:45 PM',
         esCargaTardia: vtvScenario === 'EXTEMPORANEO',
         estado: vtvScenario === 'A_TIEMPO' ? 'CUMPLIDO_A_TIEMPO' : vtvScenario === 'EXTEMPORANEO' ? 'EXTEMPORANEO' : 'ALERTA_CRITICA',
@@ -91,7 +91,7 @@ export const BoletinEjecutivoModal: React.FC<BoletinEjecutivoModalProps> = ({
         nombre: 'Empresa de Telecomunicaciones del Estado',
         siglas: 'REDTV',
         tipo: 'Eje 2: Infraestructura y Satélite',
-        responsable: 'Ing. Carlos Zambrano',
+        responsable: 'Ing. Operador Demo',
         cedula: 'V-12948102',
         horaEntrega: redtvScenario === 'EXTEMPORANEO' ? 'Lunes 10:40 AM' : 'Lunes 08:30 AM',
         esCargaTardia: redtvScenario === 'EXTEMPORANEO',
@@ -231,7 +231,7 @@ export const BoletinEjecutivoModal: React.FC<BoletinEjecutivoModalProps> = ({
         directricesEstrategicas: parsedDirectrices,
         firmasRaci: {
           responsable: {
-            nombre: 'Lic. Gabriel Morales',
+            nombre: 'Operador VTV',
             cargo: 'Coordinador General de Sala Operativa',
             cedula: 'V-14.829.301',
             rol: 'Responsible (Ejecución y Carga Primaria)'
@@ -578,7 +578,7 @@ export const BoletinEjecutivoModal: React.FC<BoletinEjecutivoModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <div className="border border-slate-800 p-2.5 rounded-lg bg-slate-900/40">
                   <span className="text-[10px] text-blue-400 font-bold block">[ R ] Responsable de Carga</span>
-                  <span className="font-semibold text-white">Lic. Gabriel Morales</span>
+                  <span className="font-semibold text-white">Operador VTV</span>
                   <span className="text-[10px] text-slate-400 block">Coord. Operativa • VTV / SNMP</span>
                 </div>
                 <div className="border border-slate-800 p-2.5 rounded-lg bg-slate-900/40">
@@ -662,7 +662,7 @@ export const BoletinEjecutivoModal: React.FC<BoletinEjecutivoModalProps> = ({
                         <span>C.A. Venezolana de Televisión (VTV)</span>
                         <span className="text-[10px] bg-slate-700 text-slate-300 px-2 py-0.5 rounded">Eje 1: Televisión</span>
                       </div>
-                      <span className="text-xs text-slate-400">Responsable: Lic. Gabriel Morales (V-14829301)</span>
+                      <span className="text-xs text-slate-400">Responsable: Operador VTV (V-90000004)</span>
                     </div>
                   </div>
 
@@ -742,7 +742,7 @@ export const BoletinEjecutivoModal: React.FC<BoletinEjecutivoModalProps> = ({
                         <span>REDTV (Empresa de Telecomunicaciones del Estado)</span>
                         <span className="text-[10px] bg-slate-700 text-slate-300 px-2 py-0.5 rounded">Eje 2: Plataformas</span>
                       </div>
-                      <span className="text-xs text-slate-400">Responsable: Ing. Carlos Zambrano (V-12948102)</span>
+                      <span className="text-xs text-slate-400">Responsable: Ing. Operador Demo (V-12948102)</span>
                     </div>
                   </div>
 

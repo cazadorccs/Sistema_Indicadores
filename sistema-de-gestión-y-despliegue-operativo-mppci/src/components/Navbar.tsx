@@ -35,7 +35,6 @@ interface NavbarProps {
   unreadNotificationsCount: number;
   onOpenNotifications: () => void;
   onOpenStandards: () => void;
-  onOpenAIStrategicBrief: () => void;
   onOpenBoletinEjecutivo?: () => void;
   currentUser: UserAccount | null;
   onOpenLogin: () => void;
@@ -50,7 +49,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   unreadNotificationsCount,
   onOpenNotifications,
   onOpenStandards,
-  onOpenAIStrategicBrief,
   onOpenBoletinEjecutivo,
   currentUser,
   onOpenLogin,
@@ -70,6 +68,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   const currentRoleInfo = getRoleLabel(currentRole);
+  const canAccessSpecialized =
+    currentUser?.raciRole === 'MAXIMA_AUTORIDAD' || currentUser?.rolSistema === 'MINISTRO';
 
   const [isTablerosOpen, setIsTablerosOpen] = React.useState(false);
   const tablerosRef = React.useRef<HTMLDivElement>(null);
@@ -147,12 +147,13 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   ];
 
-  const isSpecializedActive = 
+  const isSpecializedActive = canAccessSpecialized && (
     activeModule === 'DASHBOARD_CIBERDEFENSA' ||
     activeModule === 'DASHBOARD_NOC' ||
     activeModule === 'DASHBOARD_DIGITAL' ||
     activeModule === 'DASHBOARD_OPERATIVIDAD' ||
-    activeModule === 'DASHBOARD_EXECUTIVE_CLEVEL';
+    activeModule === 'DASHBOARD_EXECUTIVE_CLEVEL'
+  );
 
   const activeSpecializedItem = SPECIALIZED_DASHBOARDS.find(d => d.id === activeModule);
 
@@ -217,16 +218,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Action Buttons & Role Selector */}
           <div className="flex items-center space-x-2 sm:space-x-2.5">
-            {/* Diagnóstico Estratégico Trigger */}
-            <button
-              onClick={onOpenAIStrategicBrief}
-              className="flex items-center space-x-1.5 bg-gradient-to-r from-amber-500/20 via-indigo-500/20 to-purple-500/20 hover:from-amber-500/30 hover:to-purple-500/30 text-amber-200 border border-amber-500/30 px-3 py-1.5 rounded-lg text-xs font-medium transition-all shadow-sm group cursor-pointer"
-              title="Generar Diagnóstico Estratégico Ministerial (Motor Soberano)"
-            >
-              <Activity className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform" />
-              <span className="hidden sm:inline">Diagnóstico Estratégico</span>
-            </button>
-
             {/* Boletín Ejecutivo PDF Trigger */}
             {onOpenBoletinEjecutivo && (
               <button
@@ -365,7 +356,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Horizontal Navigation Tabs */}
         <nav className="flex space-x-1 overflow-x-auto py-2 border-t border-slate-800/80 no-scrollbar items-center">
-          {/* Botón Agrupado: Tablero de control (Desplegable y colapsable al hacer clic) */}
+          {/* Botón Agrupado: Tablero de control especializado (solo Máxima Autoridad) */}
+          {canAccessSpecialized && (
           <div ref={tablerosRef} className="relative shrink-0">
             <button
               type="button"
@@ -445,6 +437,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
           </div>
+          )}
 
           {/* Módulos Operativos Siguientes */}
           {navItems.map((item) => {

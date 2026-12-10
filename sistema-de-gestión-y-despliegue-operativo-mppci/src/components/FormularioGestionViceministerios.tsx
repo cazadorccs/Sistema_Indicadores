@@ -85,7 +85,7 @@ export const FormularioGestionViceministerios: React.FC<FormularioGestionVicemin
   // Control variables state
   const [enteInformante, setEnteInformante] = useState(report?.control?.enteAdscrito || 'Despacho del Ministro (MPPCI)');
   const [responsableCarga, setResponsableCarga] = useState(
-    report?.control?.responsableEnte || currentUser ? `${currentUser?.nombre} ${currentUser?.apellido}` : 'Lic. Carlos Castillo'
+    report?.control?.responsableEnte || currentUser ? `${currentUser?.nombre} ${currentUser?.apellido}` : 'Lic. Operador Castillo'
   );
   const [cedulaIdentidad, setCedulaIdentidad] = useState(currentUser?.cedula || 'V-15892341');
   const [regionLocalidad, setRegionLocalidad] = useState(report?.control?.regionLocalidad || 'Caracas - Distrito Capital');

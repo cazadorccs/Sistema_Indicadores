@@ -51,15 +51,13 @@ interface VenezuelaVectorHeatmapProps {
   criticalTowers?: CriticalTowerStatus[];
   opinionAlerts?: OpinionMatrixAlert[];
   onSelectMunicipality?: (muni: MunicipalityData) => void;
-  onOpenCounterNarrative?: (alert: OpinionMatrixAlert) => void;
 }
 
 export const VenezuelaVectorHeatmap: React.FC<VenezuelaVectorHeatmapProps> = ({
   municipalities = [],
   criticalTowers = [],
   opinionAlerts = [],
-  onSelectMunicipality,
-  onOpenCounterNarrative
+  onSelectMunicipality
 }) => {
   // View mode: Vector Map vs Grid Matrix
   const [viewMode, setViewMode] = useState<'MAP' | 'GRID'>('MAP');

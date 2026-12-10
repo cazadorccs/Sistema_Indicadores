@@ -31,9 +31,8 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
   const [cedula, setCedula] = useState('');
   const [emailOrPhone, setEmailOrPhone] = useState('');
   
-  // Recovery Token & Code
+  // Recovery Token
   const [recoveryToken, setRecoveryToken] = useState<string | null>(null);
-  const [recoveryCodeReceived, setRecoveryCodeReceived] = useState<string | null>(null);
   
   // Step 2: Reset fields
   const [inputCode, setInputCode] = useState('');
@@ -65,13 +64,15 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
 
       if (response.ok && data.success) {
         setIsLoading(false);
-        setRecoveryToken(data.recoveryToken);
-        setRecoveryCodeReceived(data.recoveryCode);
-        setInputCode(data.recoveryCode || ''); // Auto-rellenar para comodidad operativa
-        setStep(2);
+        setRecoveryToken(data.recoveryToken || null);
+        setSuccessMsg(
+          data.message ||
+            'Solicitud registrada. El código de verificación será entregado por el canal institucional seguro.'
+        );
+        // El código nunca se muestra ni se autocompleta en el navegador.
       } else {
         setIsLoading(false);
-        setErrorMsg(data.message || data.error || 'No se pudo verificar la identidad con los datos de nómina.');
+        setErrorMsg(data.message || data.error || 'No se pudo procesar la solicitud de recuperación.');
       }
     } catch {
       setIsLoading(false);
@@ -84,8 +85,8 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
     e.preventDefault();
     setErrorMsg(null);
 
-    if (newPassword.length < 6) {
-      setErrorMsg('La nueva contraseña debe contener al menos 6 caracteres.');
+    if (newPassword.length < 10) {
+      setErrorMsg('La nueva contraseña debe contener al menos 10 caracteres.');
       return;
     }
 
@@ -191,7 +192,7 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
                   type="text"
                   value={cedula}
                   onChange={(e) => setCedula(e.target.value)}
-                  placeholder="Ej: V-13537582"
+                  placeholder="Ej: V-90000001"
                   className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm font-medium text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500/40 font-mono"
                   required
                 />
@@ -205,7 +206,7 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
                   type="text"
                   value={emailOrPhone}
                   onChange={(e) => setEmailOrPhone(e.target.value)}
-                  placeholder="Ej: sfranco@mppci.gob.ve o 04128920194"
+                  placeholder="Ej: usuario1@example.invalid o 04000000001"
                   className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm font-medium text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500/40 font-mono"
                   required
                 />
@@ -233,21 +234,6 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
           {/* PASO 2: CÓDIGO OTP Y NUEVA CONTRASEÑA */}
           {step === 2 && (
             <form onSubmit={handleResetPassword} className="space-y-4">
-              {recoveryCodeReceived && (
-                <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs space-y-1">
-                  <div className="text-amber-300 font-bold flex items-center space-x-1.5">
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Código de Recuperación Generado:</span>
-                  </div>
-                  <div className="text-2xl font-mono font-extrabold tracking-widest text-amber-200 text-center py-1">
-                    {recoveryCodeReceived}
-                  </div>
-                  <p className="text-[10px] text-slate-400 text-center">
-                    Token criptográfico HMAC-SHA256 emitido con vigencia de 15 minutos.
-                  </p>
-                </div>
-              )}
-
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
                   Código de Seguridad de 6 Dígitos
@@ -272,7 +258,7 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
                     type={showPassword ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Mínimo 6 caracteres..."
+                    placeholder="Mínimo 10 caracteres..."
                     className="w-full pl-3.5 pr-10 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm font-medium text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40 font-mono"
                     required
                   />

@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   FileEdit, 
-  CheckCircle2, 
-  AlertTriangle, 
-  ShieldAlert, 
+  CheckCircle2,
   Save, 
   Send, 
   Layers, 
@@ -28,7 +26,6 @@ import {
   ArrowRight,
   UserCheck,
   ChevronDown,
-  Calculator,
   FileSpreadsheet,
   DatabaseZap
 } from 'lucide-react';
@@ -39,7 +36,6 @@ import {
   PlatformsTechnicalData, 
   StrategicMIPCCIData, 
   TalentVulnerabilityRow,
-  ValidationItem,
   CalculatedMasterKPIs,
   RACIRole,
   EnteInfo,
@@ -61,10 +57,11 @@ import { INITIAL_USERS } from '../data/usersData';
 
 import { 
   CaptureModuleKey, 
-  CAPTURE_MODULES_CONFIG, 
-  isUserAuthorizedForCaptureModule, 
+  CAPTURE_MODULES_CONFIG,
+  isUserAuthorizedForCaptureModule,
   getAuthorizedCaptureModules,
-  getDefaultCaptureModuleForUser
+  getDefaultCaptureModuleForUser,
+  canUserWriteToModule
 } from '../utils/capturePermissions';
 
 // Sub-components
@@ -180,20 +177,11 @@ export const DataCaptureModule: React.FC<DataCaptureModuleProps> = ({
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
   const [isFormulaAssistantOpen, setIsFormulaAssistantOpen] = useState(false);
 
-  // Real-time validations
-  const liveValidations: ValidationItem[] = runThreeLevelValidation(
-    control,
-    medios,
-    plataformas,
-    strategic,
-    vulnerabilityRows
-  );
-
-  const errorsCount = liveValidations.filter(v => v.severidad === 'ERROR' && !v.esValido).length;
-  const warningsCount = liveValidations.filter(v => v.severidad === 'ADVERTENCIA' && !v.esValido).length;
-  const passCount = liveValidations.filter(v => v.esValido).length;
-
   const handleSave = (finalSubmit = false) => {
+    if (!canWriteToCurrentTab) {
+      setSaveMessage('Acceso de solo lectura: no puede guardar ni refrendar desde este perfil.');
+      return;
+    }
     const computedKPIs = calculateMasterKPIs(medios, plataformas, strategic, vulnerabilityRows);
     const validations = runThreeLevelValidation(control, medios, plataformas, strategic, vulnerabilityRows);
     const hash = generateIntegrityHash(currentReport.id, new Date().toISOString(), computedKPIs);
@@ -247,16 +235,18 @@ export const DataCaptureModule: React.FC<DataCaptureModuleProps> = ({
 
   // Check if active module is authorized for current user
   const isAuthorizedForCurrentTab = isUserAuthorizedForCaptureModule(currentUser, activeTab);
+  const canWriteToCurrentTab = canUserWriteToModule(currentUser, activeTab);
+  const isReadOnlyMode = isAuthorizedForCurrentTab && !canWriteToCurrentTab;
 
   // Key sample test users to demo the RBAC permissions
   const sampleUsers = [
-    { id: 'USR-004', label: 'Gabriel Morales (VTV • Medios/TV)', user: INITIAL_USERS.find(u => u.id === 'USR-004') },
-    { id: 'USR-005', label: 'Carlos Mendoza (REDTV • Transmisión/TDA)', user: INITIAL_USERS.find(u => u.id === 'USR-005') },
-    { id: 'USR-006', label: 'Isbemar Jiménez (RNV • Radial)', user: INITIAL_USERS.find(u => u.id === 'USR-006') },
-    { id: 'USR-009', label: 'Jorge Márquez (CONATEL • Regulatorio)', user: INITIAL_USERS.find(u => u.id === 'USR-009') },
-    { id: 'USR-021', label: 'Carmen Salazar (SAINGO • Imprenta/Vulnerab.)', user: INITIAL_USERS.find(u => u.id === 'USR-021') },
-    { id: 'USR-001', label: 'Sahib Franco (Super Admin • Todos los Módulos)', user: INITIAL_USERS.find(u => u.id === 'USR-001') },
-    { id: 'USR-010', label: 'Lucía Sánchez (Analista • Perfil Lectura)', user: INITIAL_USERS.find(u => u.id === 'USR-010') }
+    { id: 'USR-004', label: 'Operador VTV (VTV • Medios/TV)', user: INITIAL_USERS.find(u => u.id === 'USR-004') },
+    { id: 'USR-005', label: 'Operador REDTV (REDTV • Transmisión/TDA)', user: INITIAL_USERS.find(u => u.id === 'USR-005') },
+    { id: 'USR-006', label: 'Operador RNV (RNV • Radial)', user: INITIAL_USERS.find(u => u.id === 'USR-006') },
+    { id: 'USR-009', label: 'Operador CONATEL (CONATEL • Regulatorio)', user: INITIAL_USERS.find(u => u.id === 'USR-009') },
+    { id: 'USR-021', label: 'Operadora SAINGO (SAINGO • Imprenta/Vulnerab.)', user: INITIAL_USERS.find(u => u.id === 'USR-021') },
+    { id: 'USR-001', label: 'Admin Demo (Super Admin • Todos los Módulos)', user: INITIAL_USERS.find(u => u.id === 'USR-001') },
+    { id: 'USR-010', label: 'Analista Demo (Analista • Perfil Lectura)', user: INITIAL_USERS.find(u => u.id === 'USR-010') }
   ];
 
   return (
@@ -295,7 +285,7 @@ export const DataCaptureModule: React.FC<DataCaptureModuleProps> = ({
               <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
               <span>Módulos de Carga Habilitados:</span>
               <span className="font-bold font-mono text-white bg-blue-600 px-1.5 py-0.2 rounded">
-                {authorizedModules.length} de 5
+                {authorizedModules.length} de {CAPTURE_MODULES_CONFIG.length}
               </span>
             </div>
 
@@ -387,15 +377,6 @@ export const DataCaptureModule: React.FC<DataCaptureModuleProps> = ({
               </button>
             )}
 
-            <button
-              onClick={() => setIsFormulaAssistantOpen(true)}
-              className="flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-500 text-white px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer shadow-xs"
-              title="Calcular indicadores con fórmulas oficiales del SCIC"
-            >
-              <Calculator className="w-3.5 h-3.5 text-blue-200" />
-              <span>Calculadora SCIC</span>
-            </button>
-
             {isSuperAdmin && (
               <button
                 onClick={handleExportJSON}
@@ -406,20 +387,30 @@ export const DataCaptureModule: React.FC<DataCaptureModuleProps> = ({
                 <span>Exportar JSON</span>
               </button>
             )}
-            <button
-              onClick={() => handleSave(false)}
-              className="flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <Save className="w-3.5 h-3.5 text-slate-300" />
-              <span>Guardar Borrador</span>
-            </button>
-            <button
-              onClick={() => handleSave(true)}
-              className="flex items-center space-x-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white px-5 py-2 rounded-xl text-xs font-bold shadow-lg shadow-blue-600/20 transition-all cursor-pointer"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>Refrendar y Enviar (RACI)</span>
-            </button>
+            {!isReadOnlyMode && (
+              <>
+                <button
+                  onClick={() => handleSave(false)}
+                  className="flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5 text-slate-300" />
+                  <span>Guardar Borrador</span>
+                </button>
+                <button
+                  onClick={() => handleSave(true)}
+                  className="flex items-center space-x-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white px-5 py-2 rounded-xl text-xs font-bold shadow-lg shadow-blue-600/20 transition-all cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Refrendar y Enviar (RACI)</span>
+                </button>
+              </>
+            )}
+            {isReadOnlyMode && (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-semibold text-amber-800">
+                <Lock className="w-3.5 h-3.5 text-amber-600" />
+                <span>Modo Solo Lectura (Ministro)</span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -434,9 +425,6 @@ export const DataCaptureModule: React.FC<DataCaptureModuleProps> = ({
         <div className="pt-2">
           <div className="text-[11px] uppercase font-bold text-slate-400 tracking-wider mb-2 flex items-center justify-between">
             <span>Módulos de Carga Asignados a su Usuario ({authorizedModules.length}):</span>
-            <span className="text-[10px] text-slate-400 normal-case">
-              Los módulos no asignados a su Ente permanecen ocultos conforme a la política de seguridad
-            </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2">
@@ -489,7 +477,7 @@ export const DataCaptureModule: React.FC<DataCaptureModuleProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
         {/* Left Column: Form content for the Selected Module */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className="lg:col-span-12 space-y-6">
           
           {/* Security Guard: If user navigated to an unauthorized module */}
           {!isAuthorizedForCurrentTab ? (
@@ -644,87 +632,6 @@ export const DataCaptureModule: React.FC<DataCaptureModuleProps> = ({
             </>
           )}
 
-        </div>
-
-        {/* Right Column: 3-Level Real-Time Validation Engine Sidebar */}
-        <div className="lg:col-span-4 space-y-4">
-          <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-4 sticky top-24">
-            
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <div className="flex items-center space-x-2">
-                <ShieldAlert className="w-5 h-5 text-blue-600" />
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 font-['Space_Grotesk']">
-                    Motor de Validación (3 Niveles)
-                  </h3>
-                  <p className="text-[10px] text-slate-500">Integridad de datos en tiempo real</p>
-                </div>
-              </div>
-              <span className="text-[10px] text-blue-700 bg-blue-50 font-bold px-2 py-0.5 rounded border border-blue-200 font-mono">
-                EN VIVO
-              </span>
-            </div>
-
-            {/* Validation Stats Pill */}
-            <div className="grid grid-cols-3 gap-2 text-center text-xs">
-              <div className="bg-emerald-50 border border-emerald-200 p-2 rounded-xl">
-                <span className="text-emerald-700 font-bold block text-base font-mono">{passCount}</span>
-                <span className="text-[10px] text-emerald-600 font-medium">Válidos</span>
-              </div>
-              <div className="bg-amber-50 border border-amber-200 p-2 rounded-xl">
-                <span className="text-amber-700 font-bold block text-base font-mono">{warningsCount}</span>
-                <span className="text-[10px] text-amber-600 font-medium">Avisos</span>
-              </div>
-              <div className="bg-rose-50 border border-rose-200 p-2 rounded-xl">
-                <span className="text-rose-700 font-bold block text-base font-mono">{errorsCount}</span>
-                <span className="text-[10px] text-rose-600 font-medium">Errores</span>
-              </div>
-            </div>
-
-            {/* Validation Items List grouped by Level */}
-            <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
-              {[1, 2, 3].map(lvl => {
-                const lvlItems = liveValidations.filter(v => v.nivel === lvl);
-                const lvlName = lvl === 1 ? 'Nivel 1: Integridad de Entrada' : lvl === 2 ? 'Nivel 2: Consistencia Lógica' : 'Nivel 3: Validación Cruzada';
-                return (
-                  <div key={lvl} className="space-y-2">
-                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">
-                      <span>{lvlName}</span>
-                      <span className="text-[10px] text-slate-400">({lvlItems.length})</span>
-                    </div>
-
-                    {lvlItems.map(item => (
-                      <div
-                        key={item.id}
-                        className={`p-2.5 rounded-xl border text-xs space-y-1 transition-colors ${
-                          item.esValido 
-                            ? 'bg-slate-50 border-slate-200 text-slate-700' 
-                            : item.severidad === 'ERROR'
-                            ? 'bg-rose-50 border-rose-200 text-rose-900'
-                            : 'bg-amber-50 border-amber-200 text-amber-900'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-1.5">
-                          <span className="font-semibold">{item.titulo}</span>
-                          {item.esValido ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-                          ) : (
-                            <AlertTriangle className={`w-3.5 h-3.5 flex-shrink-0 ${item.severidad === 'ERROR' ? 'text-rose-600' : 'text-amber-600'}`} />
-                          )}
-                        </div>
-                        <p className="text-[10px] opacity-85 leading-relaxed">{item.descripcion}</p>
-                        {item.valorActual !== undefined && (
-                          <div className="text-[10px] font-mono font-bold opacity-90 pt-0.5">
-                            Valor: {String(item.valorActual)}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
         </div>
 
         {/* Modal Calculadora de Fórmulas SCIC */}

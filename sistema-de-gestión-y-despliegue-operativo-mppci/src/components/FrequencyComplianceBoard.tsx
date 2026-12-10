@@ -2,19 +2,16 @@ import React, { useState, useMemo } from 'react';
 import {
   Clock,
   Calendar,
-  CheckCircle2,
   AlertTriangle,
   AlertOctagon,
   TrendingUp,
   Search,
-  Filter,
   Layers,
   ChevronRight,
   ExternalLink,
   Calculator,
   Building2,
-  BookOpen,
-  ArrowUpRight
+  BookOpen
 } from 'lucide-react';
 import { SCIC_INDICATORS_DATA, ScicIndicator } from '../data/scicIndicators';
 
@@ -61,23 +58,13 @@ export const FrequencyComplianceBoard: React.FC<FrequencyComplianceBoardProps> =
     });
   }, [indicatorsByTab, selectedEje, searchQuery]);
 
-  // Statistics for active tab
+  // Estadísticas del ciclo: solo se muestran conteos verificables del catálogo.
+  // No se presentan porcentajes simulados como si fueran cumplimiento oficial.
   const tabStats = useMemo(() => {
     const total = indicatorsByTab.length;
     const entesObligados = new Set(indicatorsByTab.map(i => i.ente)).size;
-    // Simulated realistic compliance rate per frequency
-    let cumplimientoPromedio = 88.5;
-    if (activeTab === 'Diaria') cumplimientoPromedio = 94.2;
-    else if (activeTab === 'Semanal') cumplimientoPromedio = 91.8;
-    else if (activeTab === 'Mensual') cumplimientoPromedio = 87.4;
-    else cumplimientoPromedio = 82.0;
-
-    const optimos = Math.round(total * (cumplimientoPromedio / 100));
-    const alertas = Math.round(total * 0.08);
-    const criticos = Math.max(0, total - optimos - alertas);
-
-    return { total, entesObligados, cumplimientoPromedio, optimos, alertas, criticos };
-  }, [indicatorsByTab, activeTab]);
+    return { total, entesObligados };
+  }, [indicatorsByTab]);
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-6">
@@ -156,6 +143,14 @@ export const FrequencyComplianceBoard: React.FC<FrequencyComplianceBoardProps> =
         </div>
       </div>
 
+      <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+        <span>
+          Este tablero no muestra porcentajes simulados. El cumplimiento por frecuencia se
+          completará cuando exista un corte consolidado con valores capturados para el ciclo seleccionado.
+        </span>
+      </div>
+
       {/* KPI Stats Overview for Selected Frequency */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Total and compliance */}
@@ -163,17 +158,14 @@ export const FrequencyComplianceBoard: React.FC<FrequencyComplianceBoardProps> =
           <div className="text-[10px] uppercase font-bold text-slate-500">
             Cumplimiento {activeTab}
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-900 mt-1 flex items-baseline gap-1.5">
-            <span>{tabStats.cumplimientoPromedio}%</span>
-            <span className="text-[10px] text-emerald-600 font-sans font-semibold flex items-center">
-              <ArrowUpRight className="w-3 h-3" /> Meta lograda
+          <div className="text-2xl font-bold font-mono text-slate-400 mt-1 flex items-baseline gap-1.5">
+            <span>—</span>
+            <span className="text-[10px] text-slate-500 font-sans font-semibold">
+              Pendiente de consolidación
             </span>
           </div>
           <div className="w-full bg-slate-200 h-1.5 rounded-full mt-2.5 overflow-hidden">
-            <div
-              className="bg-emerald-500 h-full rounded-full transition-all duration-500"
-              style={{ width: `${tabStats.cumplimientoPromedio}%` }}
-            />
+            <div className="bg-slate-300 h-full rounded-full" style={{ width: '0%' }} />
           </div>
         </div>
 
@@ -209,17 +201,13 @@ export const FrequencyComplianceBoard: React.FC<FrequencyComplianceBoardProps> =
             Semáforo de Estado
           </div>
           <div className="flex items-center space-x-3 mt-2 text-xs">
-            <div className="flex items-center gap-1 font-semibold text-emerald-700">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-              <span>{tabStats.optimos} Óptimos</span>
-            </div>
-            <div className="flex items-center gap-1 font-semibold text-amber-700">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-              <span>{tabStats.alertas} Alerta</span>
+            <div className="flex items-center gap-1 font-semibold text-slate-500">
+              <Clock className="w-3.5 h-3.5 text-slate-400" />
+              <span>Sin evaluación</span>
             </div>
           </div>
           <p className="text-[10px] text-slate-500 mt-1">
-            {tabStats.criticos} críticos en riesgo de desfase
+            El semáforo se activará con los datos del corte consolidado.
           </p>
         </div>
       </div>
@@ -264,12 +252,7 @@ export const FrequencyComplianceBoard: React.FC<FrequencyComplianceBoardProps> =
 
       {/* List of Indicators in Selected Frequency */}
       <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
-        {filteredList.slice(0, 15).map((ind, idx) => {
-          // Dynamic simulated values based on index
-          const baseScore = 80 + ((idx * 7) % 20);
-          const isOptimo = baseScore >= 80;
-          const isAlerta = baseScore >= 65 && baseScore < 80;
-
+        {filteredList.slice(0, 15).map((ind) => {
           return (
             <div
               key={ind.id}
@@ -297,29 +280,16 @@ export const FrequencyComplianceBoard: React.FC<FrequencyComplianceBoardProps> =
 
               <div className="flex items-center gap-4 shrink-0 sm:self-center">
                 <div className="text-right">
-                  <div className="text-xs font-bold font-mono text-slate-900">
-                    {baseScore}%
+                  <div className="text-xs font-bold font-mono text-slate-400">
+                    —
                   </div>
-                  <span
-                    className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${
-                      isOptimo
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : isAlerta
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-red-100 text-red-800'
-                    }`}
-                  >
-                    {isOptimo ? 'ÓPTIMO' : isAlerta ? 'EN ALERTA' : 'CRÍTICO'}
+                  <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-500">
+                    SIN DATO
                   </span>
                 </div>
 
                 <div className="w-16 bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full rounded-full ${
-                      isOptimo ? 'bg-emerald-500' : isAlerta ? 'bg-amber-500' : 'bg-red-500'
-                    }`}
-                    style={{ width: `${baseScore}%` }}
-                  />
+                  <div className="h-full rounded-full bg-slate-300" style={{ width: '0%' }} />
                 </div>
               </div>
             </div>

@@ -361,10 +361,10 @@ export const FormularioProduccionImpresos: React.FC<FormularioProduccionImpresos
       : (currentUser?.enteAdscrito || 'Correo del Orinoco')
   );
   const [responsableCarga, setResponsableCarga] = useState<string>(
-    currentUser ? `${currentUser.nombre} ${currentUser.apellido}` : 'Lic. Manuel Azuaje (Coord. Producción Editorial)'
+    currentUser ? `${currentUser.nombre} ${currentUser.apellido}` : 'Lic. Operador Correo del Orinoco (Coord. Producción Editorial)'
   );
   const [cedulaResponsable, setCedulaResponsable] = useState<string>(
-    currentUser?.cedula || 'V-13847291'
+    currentUser?.cedula || 'V-90000022'
   );
   const [semanaReporte, setSemanaReporte] = useState<number>(
     report?.control?.semanaEpidemiologica || 35
