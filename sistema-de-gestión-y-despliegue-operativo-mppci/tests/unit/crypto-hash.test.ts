@@ -28,7 +28,7 @@ describe('Suites de Pruebas Criptográficas: Integridad SHA-256 e Inmutabilidad'
     const original = {
       semana: 35,
       ano: 2026,
-      ministro: 'Miguel Ángel Pérez',
+      ministro: 'Ministro Demo',
       aprobado: true,
       iec: 84.2
     };
@@ -36,7 +36,7 @@ describe('Suites de Pruebas Criptográficas: Integridad SHA-256 e Inmutabilidad'
     const adulterado = {
       semana: 35,
       ano: 2026,
-      ministro: 'Miguel Ángel Pérez',
+      ministro: 'Ministro Demo',
       aprobado: true,
       iec: 84.3 // Modificación milimétrica de 0.1
     };

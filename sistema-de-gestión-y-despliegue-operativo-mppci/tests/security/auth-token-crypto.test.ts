@@ -6,9 +6,9 @@ describe('Suites de Seguridad: Tokens de Sesión Criptográficos HMAC-SHA256', (
 
   const usuarioPrueba: UserSessionPayload = {
     sub: 'USR-001',
-    cedula: 'V-13537582',
-    nombre: 'Sahib',
-    apellido: 'Franco',
+    cedula: 'V-90000001',
+    nombre: 'Admin',
+    apellido: 'Demo',
     enteAdscrito: 'VSCC',
     rolSistema: 'SUPER_ADMIN',
     raciRole: 'AUDITOR_CONTRALOR',
@@ -32,7 +32,7 @@ describe('Suites de Seguridad: Tokens de Sesión Criptográficos HMAC-SHA256', (
     assert.ok(result.payload);
     assert.strictEqual(result.payload.sub, 'USR-001');
     assert.strictEqual(result.payload.rolSistema, 'SUPER_ADMIN');
-    assert.strictEqual(result.payload.cedula, 'V-13537582');
+    assert.strictEqual(result.payload.cedula, 'V-90000001');
   });
 
   test('Detección y rechazo inmediato de tokens adulterados en el payload', () => {

@@ -60,7 +60,7 @@ describe('Suites de Recuperación: Autoservicio en Dos Pasos y Tokens HMAC', () 
   });
 
   test('Tokens HMAC de Recuperación: Emisión y validación temporal estricta', () => {
-    const cedula = 'V-13537582';
+    const cedula = 'V-90000001';
     const { token, exp } = PasswordCryptoService.generateRecoveryToken(cedula, SERVER_SECRET, 15);
 
     assert.ok(token.startsWith(`${cedula}.`), 'El token debe comenzar con la cédula del funcionario');

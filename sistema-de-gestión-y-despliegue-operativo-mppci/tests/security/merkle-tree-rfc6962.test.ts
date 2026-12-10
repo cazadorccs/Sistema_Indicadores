@@ -70,4 +70,25 @@ describe('Suites de Criptografía Forense: Árboles de Merkle RFC 6962', () => {
     const isValid = MerkleService.verifyProof('HOJA_3', proof, tree.root);
     assert.strictEqual(isValid, true, 'La prueba debe ser válida incluso en árboles con hojas impares');
   });
+
+  test('RFC 6962: un árbol de 3 hojas se divide 2/1, no duplica la última hoja', () => {
+    const leaves = ['A', 'B', 'C'];
+    const tree = MerkleService.buildTree(leaves);
+
+    const left = MerkleService.hashChildren(
+      MerkleService.hashLeaf('A'),
+      MerkleService.hashLeaf('B')
+    );
+    const expected = MerkleService.hashChildren(left, MerkleService.hashLeaf('C'))
+      .toString('hex')
+      .toUpperCase();
+
+    const bitcoinStyleDuplicate = MerkleService.hashChildren(
+      left,
+      MerkleService.hashChildren(MerkleService.hashLeaf('C'), MerkleService.hashLeaf('C'))
+    ).toString('hex').toUpperCase();
+
+    assert.strictEqual(tree.root, expected, 'La raíz debe seguir la división recursiva de RFC 6962');
+    assert.notStrictEqual(tree.root, bitcoinStyleDuplicate, 'No debe duplicar la última hoja');
+  });
 });
