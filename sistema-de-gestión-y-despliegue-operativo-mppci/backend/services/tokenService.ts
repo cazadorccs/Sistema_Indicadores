@@ -41,6 +41,8 @@ function base64UrlDecode(str: string): string {
   return Buffer.from(base64, 'base64').toString('utf8');
 }
 
+export type TokenScope = 'session' | 'formalization';
+
 export interface UserSessionPayload {
   sub: string;
   cedula: string;
@@ -51,19 +53,30 @@ export interface UserSessionPayload {
   raciRole: string;
   nivelAcceso: string;
   permisosModulos: string[];
+  estado?: string;
+  scope?: TokenScope;
+  jti?: string;
   iat?: number;
   exp?: number;
 }
 
 export class TokenService {
   /**
-   * Genera un token de sesión criptográfico con firma HMAC-SHA256
+   * Genera un token criptográfico con firma HMAC-SHA256.
+   *
+   * `scope` distingue una sesión operativa de una autorización temporal
+   * exclusiva para completar la formalización inicial del funcionario.
    */
-  static generateToken(payload: UserSessionPayload, expiresInSeconds = 86400): string {
+  static generateToken(
+    payload: UserSessionPayload,
+    expiresInSeconds = 86400,
+    scope: TokenScope = 'session'
+  ): string {
     const now = Math.floor(Date.now() / 1000);
     const header = { alg: 'HS256', typ: 'JWT' };
     const fullPayload = {
       ...payload,
+      scope,
       iat: now,
       exp: now + expiresInSeconds
     };

@@ -1,6 +1,6 @@
-import crypto from 'node:crypto';
+import { db } from '../db/database';
 import { SqliteStore } from '../db/sqliteStore';
-import { MerkleService } from './merkleService';
+import { SealService } from './sealService';
 
 export class DashboardsService {
   /**
@@ -279,63 +279,80 @@ export class DashboardsService {
    * Refrendo Ministerial y generación de Sello Criptográfico Inmutable
    */
   static refrendoMinisterial(data: {
+    corteId?: number;
+    semana?: number;
+    ano?: number;
+    firmanteId?: string;
     ministroNombre?: string;
     cedula?: string;
     cargo?: string;
     observaciones?: string;
   }) {
-    const store = SqliteStore.getCentralStore();
-    const iecMacro = store.cLevel.macroIndicadores.find((m: any) => m.codigo === 'IEC')?.valor || 84.2;
-    const irtMacro = store.cLevel.macroIndicadores.find((m: any) => m.codigo === 'IRT')?.valor || 96.1;
-    const icdMacro = store.cLevel.macroIndicadores.find((m: any) => m.codigo === 'ICD')?.valor || 72.8;
-    const eeMacro = store.cLevel.macroIndicadores.find((m: any) => m.codigo === 'EE')?.valor || 8.7;
-    const semana = store.cLevel.resumenEjecutivo.semanaEpidemiologica || 35;
+    if (!data.firmanteId || !data.ministroNombre || !data.cedula) {
+      return {
+        success: false,
+        error: 'El firmante debe estar autenticado y plenamente identificado para refrendar.'
+      };
+    }
 
-    const timestamp = new Date().toISOString();
-    const canonicalPayload = `SEMANA-${semana}|IEC-${iecMacro}|IRT-${irtMacro}|ICD-${icdMacro}|EE-${eeMacro}|TIME-${timestamp}|CED-${data.cedula || 'V-11029384'}`;
+    let corte: any;
+    if (data.corteId) {
+      corte = db.prepare('SELECT * FROM cortes_semanales WHERE id = ?').get(data.corteId);
+    } else {
+      const store = SqliteStore.getCentralStore();
+      const semana = data.semana ?? store?.cLevel?.resumenEjecutivo?.semanaEpidemiologica;
+      const ano = data.ano ?? new Date().getFullYear();
 
-    const hashHex = crypto.createHash('sha256').update(canonicalPayload).digest('hex').toUpperCase();
-    const shortHash = hashHex.substring(0, 8);
-    const timeBase36 = Date.now().toString(36).toUpperCase();
-    const officialSealId = `MPPCI-AUTH-${shortHash}-${timeBase36}`;
-
-    // Merkle Root computada bajo RFC 6962 sobre los macroindicadores sellados
-    const leavesData = [
-      `IEC:${iecMacro}`,
-      `IRT:${irtMacro}`,
-      `ICD:${icdMacro}`,
-      `EE:${eeMacro}`
-    ];
-    const tree = MerkleService.buildTree(leavesData);
-    const merkleRoot = tree.root;
-
-    const selloData = {
-      selloId: officialSealId,
-      hashCompletoSha256: hashHex,
-      merkleRoot,
-      timestamp,
-      semanaEpidemiologica: semana,
-      ministro: data.ministroNombre || 'Ministro del Poder Popular para la Comunicación e Información',
-      cedula: data.cedula || 'V-11029384',
-      cargo: data.cargo || 'Máxima Autoridad (Rol I / A)',
-      observaciones: data.observaciones || 'Aprobado sin objeciones para distribución a Presidencia de la República.',
-      estado: 'APROBADO_Y_SELLADO',
-      kpisSellados: {
-        iec: iecMacro,
-        irt: irtMacro,
-        icd: icdMacro,
-        ee: eeMacro
+      if (!semana) {
+        return {
+          success: false,
+          error: 'No se pudo determinar la semana del corte a refrendar.'
+        };
       }
-    };
 
-    // Guardar inmutablemente en SQLite
-    SqliteStore.addSelloCriptografico(selloData);
+      corte = db.prepare('SELECT * FROM cortes_semanales WHERE semana = ? AND ano = ?')
+        .get(semana, ano);
+    }
 
-    return {
-      success: true,
-      sello: selloData,
-      mensaje: `Corte semanal N° ${semana} refrendado con firma ministerial inmutable ${officialSealId}.`
-    };
+    if (!corte) {
+      return {
+        success: false,
+        error: 'No existe un corte semanal persistido para la semana indicada. Cree y cierre el corte antes de refrendar.'
+      };
+    }
+
+    try {
+      const result = SealService.createSeal({
+        corteId: corte.id,
+        signer: {
+          id: data.firmanteId,
+          nombre: data.ministroNombre,
+          cedula: data.cedula,
+          cargo: data.cargo || 'Máxima Autoridad'
+        },
+        observations: data.observaciones
+      });
+
+      return {
+        success: true,
+        sello: {
+          selloId: result.selloId,
+          hashCompletoSha256: result.hashCompletoSha256,
+          sha256: result.hashCompletoSha256,
+          merkleRoot: result.merkleRoot,
+          previousSealHash: result.previousSealHash,
+          sequence: result.sequence,
+          payloadHash: result.payloadHash,
+          estado: 'APROBADO_Y_SELLADO'
+        },
+        mensaje: `Corte semanal N° ${corte.semana} refrendado y encadenado con el sello ${result.selloId}.`
+      };
+    } catch (error: any) {
+      return {
+        success: false,
+        error: error.message || 'No fue posible refrendar el corte.'
+      };
+    }
   }
 
   /**

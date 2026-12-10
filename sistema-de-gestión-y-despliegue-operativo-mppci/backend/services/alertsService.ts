@@ -39,7 +39,7 @@ let impactIncidentsStore: ImpactAlertIncident[] = [
     timestampDisparo: new Date(Date.now() - 50 * 60 * 1000).toISOString(),
     estado: 'EN_GESTION',
     accionRequerida: 'Despachar cuadrillas técnicas con apoyo de CORPOELEC y conmutar a redundancia.',
-    ackPor: 'Ing. Carlos Mendoza (REDTV NOC)',
+    ackPor: 'Operador REDTV',
     ackTimestamp: new Date(Date.now() - 35 * 60 * 1000).toISOString(),
     escalado: true
   }

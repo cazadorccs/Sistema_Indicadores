@@ -1,47 +1,136 @@
+import './config/env';
 import express from 'express';
 import { healthRouter } from './routes/health.routes';
-import { intelligenceRouter } from './routes/intelligence.routes';
+import { notificationsRouter } from './routes/notifications.routes';
 import { alertsRouter } from './routes/alerts.routes';
 import { dashboardsRouter } from './routes/dashboards.routes';
 import { capturaRouter } from './routes/captura.routes';
 import { authRouter } from './routes/auth.routes';
+import { auditRouter } from './routes/audit.routes';
+import { cortesRouter } from './routes/cortes.routes';
+import { authenticateToken, csrfProtection, requireRoles } from './middleware/authMiddleware';
+import { SqliteStore } from './db/sqliteStore';
+import { env } from './config/env';
 
 export const app = express();
 
-// Middlewares estándar y cabeceras de seguridad soberanas
-app.use(express.json({ limit: '10mb' }));
+app.disable('x-powered-by');
+// Solo confiar en el proxy si el despliegue lo declara explícitamente.
+if (process.env.TRUST_PROXY === 'true') {
+  app.set('trust proxy', 1);
+}
+
+// Límite reducido: las fotos se procesan en el cliente y se envían como data URL.
+app.use(express.json({ limit: '2mb' }));
 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
   res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
 
-  const origin = req.headers.origin || '*';
-  res.setHeader('Access-Control-Allow-Origin', origin);
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
-  
-  if (req.method === 'OPTIONS') {
-    return res.sendStatus(200);
+  const origin = req.headers.origin;
+  const originAllowed = !!origin && env.corsOrigins.includes(origin);
+
+  if (originAllowed) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+    res.setHeader('Vary', 'Origin');
   }
+
+  if (req.method === 'OPTIONS') {
+    if (origin && !originAllowed) {
+      return res.sendStatus(403);
+    }
+    return res.sendStatus(204);
+  }
+
+  // Cabeceras que solo tienen sentido sobre HTTPS.
+  if (env.nodeEnv === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    res.setHeader(
+      'Content-Security-Policy',
+      [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com",
+        "font-src 'self' https://fonts.gstatic.com",
+        "img-src 'self' data: blob: https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://server.arcgisonline.com",
+        "connect-src 'self'",
+        "worker-src 'self'",
+        "manifest-src 'self'",
+        "frame-ancestors 'self'",
+        "base-uri 'self'",
+        "form-action 'self'"
+      ].join('; ')
+    );
+  }
+
   next();
 });
 
-// Montaje de rutas modularizadas bajo /api y /api/v1
-app.use('/api', healthRouter);
-app.use('/api', authRouter);
-app.use('/api', intelligenceRouter);
-app.use('/api', alertsRouter);
-app.use('/api', dashboardsRouter);
-app.use('/api', capturaRouter);
-
-// Compatibilidad formal /api/v1
+// Compatibilidad formal /api/v1. Se monta primero para que el middleware
+// protegido de /api no intercepte rutas públicas como /api/v1/health.
 app.use('/api/v1', healthRouter);
 app.use('/api/v1', authRouter);
-app.use('/api/v1', intelligenceRouter);
-app.use('/api/v1', alertsRouter);
-app.use('/api/v1', dashboardsRouter);
-app.use('/api/v1', capturaRouter);
+app.use(
+  '/api/v1',
+  authenticateToken,
+  csrfProtection,
+  requireRoles('AUDITOR_CONTRALOR', 'MINISTRO', 'SUPER_ADMIN'),
+  auditRouter
+);
+app.use(
+  '/api/v1',
+  authenticateToken,
+  csrfProtection,
+  requireRoles('DIRECTOR_GENERAL', 'SUPER_ADMIN'),
+  cortesRouter
+);
+app.use('/api/v1', authenticateToken, csrfProtection, notificationsRouter);
+app.use('/api/v1', authenticateToken, csrfProtection, alertsRouter);
+app.use('/api/v1', authenticateToken, csrfProtection, dashboardsRouter);
+app.use('/api/v1', authenticateToken, csrfProtection, capturaRouter);
+
+// Aliases sin versión: salud, login, formalización y recuperación controlada.
+app.use('/api', healthRouter);
+app.use('/api', authRouter);
+
+// Rutas operativas sin versión: exigen sesión válida.
+app.use(
+  '/api',
+  authenticateToken,
+  csrfProtection,
+  requireRoles('AUDITOR_CONTRALOR', 'MINISTRO', 'SUPER_ADMIN'),
+  auditRouter
+);
+app.use(
+  '/api',
+  authenticateToken,
+  csrfProtection,
+  requireRoles('DIRECTOR_GENERAL', 'SUPER_ADMIN'),
+  cortesRouter
+);
+app.use('/api', authenticateToken, csrfProtection, notificationsRouter);
+app.use('/api', authenticateToken, csrfProtection, alertsRouter);
+app.use('/api', authenticateToken, csrfProtection, dashboardsRouter);
+app.use('/api', authenticateToken, csrfProtection, capturaRouter);
+
+// Inicialización de seguridad: semillas y migración controlada.
+SqliteStore.seedUsuariosIfEmpty();
+
+if (process.env.BOOTSTRAP_ADMIN_PASSWORD) {
+  // Solo se invalidan hashes históricos cuando existe una vía de bootstrap
+  // verificada para recuperar el acceso administrativo.
+  SqliteStore.invalidateKnownDefaultCredentials();
+} else {
+  console.warn(
+    '[Seguridad] BOOTSTRAP_ADMIN_PASSWORD no está configurada. ' +
+    'Las contraseñas históricas por defecto están bloqueadas en el login. ' +
+    'Si no existe un administrador con contraseña válida, ejecute: npm run bootstrap:admin'
+  );
+}

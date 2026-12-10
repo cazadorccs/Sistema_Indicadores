@@ -1,11 +1,12 @@
 import { Router } from 'express';
-import { 
-  getImpactIncidents, 
-  evaluarTriggersAlgoritmicos, 
-  ackIncident, 
-  resolveIncident, 
-  testDispatchTrigger 
+import {
+  getImpactIncidents,
+  evaluarTriggersAlgoritmicos,
+  ackIncident,
+  resolveIncident,
+  testDispatchTrigger
 } from '../services/alertsService';
+import { AuthenticatedRequest } from '../middleware/authMiddleware';
 
 export const alertsRouter = Router();
 
@@ -29,8 +30,9 @@ alertsRouter.post('/alerts/evaluate-triggers', (req, res) => {
   }
 });
 
-alertsRouter.post('/alerts/ack', (req, res) => {
-  const { incidentId, ackPor } = req.body;
+alertsRouter.post('/alerts/ack', (req: AuthenticatedRequest, res) => {
+  const { incidentId } = req.body;
+  const ackPor = `${req.user?.nombre || ''} ${req.user?.apellido || ''} (${req.user?.rolSistema || 'Rol autorizado'})`.trim();
   const incident = ackIncident(incidentId, ackPor);
 
   if (!incident) {
@@ -44,8 +46,9 @@ alertsRouter.post('/alerts/ack', (req, res) => {
   });
 });
 
-alertsRouter.post('/alerts/resolve', (req, res) => {
-  const { incidentId, resueltoPor, notasResolucion } = req.body;
+alertsRouter.post('/alerts/resolve', (req: AuthenticatedRequest, res) => {
+  const { incidentId, notasResolucion } = req.body;
+  const resueltoPor = `${req.user?.nombre || ''} ${req.user?.apellido || ''} (${req.user?.rolSistema || 'Rol autorizado'})`.trim();
   const incident = resolveIncident(incidentId, resueltoPor, notasResolucion);
 
   if (!incident) {

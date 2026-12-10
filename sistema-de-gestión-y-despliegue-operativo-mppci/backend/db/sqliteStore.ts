@@ -1,8 +1,65 @@
-import { db } from './database';
+import crypto from 'node:crypto';
+import { db, withTransaction } from './database';
+import { AuditService } from '../services/auditService';
 import { ImpactAlertIncident } from '../../src/types/alertsImpactTypes';
 import { INITIAL_USERS } from '../../src/data/usersData';
 import { PasswordCryptoService } from '../services/passwordService';
+import { SERVER_SECRET } from '../services/tokenService';
 import { UserAccount, EnrollmentStatus } from '../../src/types';
+import {
+  defaultPermissionsForEnte,
+  getRegistrationEnte
+} from '../config/entes';
+
+/**
+ * Alfabeto sin caracteres ambiguos para códigos de invitación legibles.
+ */
+const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export function generateFormalizationInviteCode(length = 10): string {
+  let code = '';
+  for (let i = 0; i < length; i += 1) {
+    code += INVITE_ALPHABET[crypto.randomInt(0, INVITE_ALPHABET.length)];
+  }
+  return code;
+}
+
+/**
+ * Huella HMAC del código de invitación. El código nunca se almacena en claro.
+ */
+export function hashFormalizationInvite(userId: string, code: string): string {
+  return crypto
+    .createHmac('sha256', SERVER_SECRET)
+    .update(`${userId}:${String(code || '').trim().toUpperCase()}`)
+    .digest('hex');
+}
+
+export function safeCompareHex(expected: string, actual: string): boolean {
+  if (typeof expected !== 'string' || typeof actual !== 'string') return false;
+  if (expected.length !== actual.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(actual));
+}
+
+/**
+ * Normaliza una cédula venezolana a la forma V-12345678 o E-12345678.
+ * Devuelve null si no cumple un formato razonable.
+ */
+export function normalizeCedula(input: string | null | undefined): string | null {
+  const raw = String(input || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!raw) return null;
+
+  const withPrefix = raw.match(/^([VE])-?(\d{6,10})$/);
+  if (withPrefix) {
+    return `${withPrefix[1]}-${withPrefix[2]}`;
+  }
+
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length >= 6 && digits.length <= 10) {
+    return `V-${digits}`;
+  }
+
+  return null;
+}
 
 // =========================================================================
 // DATOS SEMILLA POR DEFECTO PARA CENTRAL STORE
@@ -287,8 +344,6 @@ export const DEFAULT_CENTRAL_STORE = {
       fechaCorte: new Date().toLocaleDateString('es-VE'),
       semanaEpidemiologica: 35,
       estadoGeneralSemaforo: 'VERDE',
-      sintesisIA: 'El Sistema Nacional de Medios Públicos mantiene supremacía comunicacional y alta resiliencia técnica (IRT: 96.1%). El Índice de Efectividad Comunicacional (IEC) alcanza 84.2%, superando la meta semanal. Se mantiene contingencia bajo control en el telepuerto y transmisión de Occidente, con rápido tiempo de neutralización ante matrices de desinformación.',
-      recomendacionPrioritaria: 'Mantener apoyo de combustible a la Torre Puerto Cabello y sostener el ritmo de publicaciones cortas para maximizar el engagement digital.',
       selloOficialSha256: null,
       refrendadoPor: null
     },
@@ -403,7 +458,10 @@ export class SqliteStore {
 
     return rows.map(r => ({
       ...r,
-      kpisSellados: r.kpisSellados ? JSON.parse(r.kpisSellados) : {}
+      sha256: r.hashCompletoSha256,
+      previousSealHash: r.previous_seal_hash || null,
+      kpisSellados: r.kpisSellados ? JSON.parse(r.kpisSellados) : {},
+      kpis: r.kpis_json ? JSON.parse(r.kpis_json) : undefined
     }));
   }
 
@@ -419,55 +477,79 @@ export class SqliteStore {
     auditHash: string;
     payload: any;
     indicadores?: Array<{ codigo: string; valor: number; variables: any; estatus: string }>;
+    auditContext?: {
+      actorRole?: string;
+      sessionId?: string;
+    };
   }): { success: boolean; message: string; id: string; duplicado?: boolean } {
     const { semana, ano, enteId, usuarioId, idempotencyKey, auditHash, payload, indicadores } = params;
 
-    // 1. Asegurar o crear el corte semanal
-    let corte = db.prepare('SELECT id FROM cortes_semanales WHERE semana = ? AND ano = ?').get(semana, ano) as { id: number } | undefined;
-    if (!corte) {
-      const insCorte = db.prepare('INSERT INTO cortes_semanales (semana, ano, estado) VALUES (?, ?, ?)');
-      const info = insCorte.run(semana, ano, 'ABIERTO');
-      corte = { id: Number(info.lastInsertRowid) };
-    }
-
-    const capturaId = `CAP-${ano}-W${String(semana).padStart(2, '0')}-${enteId}`;
-    const payloadJson = JSON.stringify(payload);
-
-    try {
-      const stmtCaptura = db.prepare(`
-        INSERT INTO registros_captura (id, corte_id, ente_id, usuario_id, idempotency_key, audit_hash, payload_json)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `);
-      stmtCaptura.run(capturaId, corte.id, enteId, usuarioId, idempotencyKey, auditHash, payloadJson);
-
-      // Guardar indicadores desglosados si vienen provistos
-      if (indicadores && indicadores.length > 0) {
-        const stmtInd = db.prepare(`
-          INSERT INTO valores_indicador (captura_id, codigo_indicador, valor_calculado, variables_json, estatus_evaluacion)
-          VALUES (?, ?, ?, ?, ?)
-        `);
-        for (const ind of indicadores) {
-          stmtInd.run(capturaId, ind.codigo, ind.valor, JSON.stringify(ind.variables || {}), ind.estatus);
-        }
-      }
-
-      return {
-        success: true,
-        message: `Captura ${capturaId} registrada exitosamente bajo corte N° ${semana}/${ano}.`,
-        id: capturaId
-      };
-    } catch (err: any) {
-      // Manejo de idempotencia matemática
-      if (err.message && err.message.includes('UNIQUE constraint failed')) {
+    return withTransaction(() => {
+      // 1. Asegurar o crear el corte semanal
+      let corte = db.prepare('SELECT id, estado FROM cortes_semanales WHERE semana = ? AND ano = ?').get(semana, ano) as { id: number; estado: string } | undefined;
+      if (corte && corte.estado !== 'ABIERTO') {
         return {
-          success: true,
-          duplicado: true,
-          message: `Idempotencia activada: La captura para ${enteId} en semana ${semana}/${ano} ya se encuentra registrada inmutablemente.`,
-          id: capturaId
+          success: false,
+          id: '',
+          message: `El corte ${semana}/${ano} está en estado ${corte.estado} y no admite nuevas capturas.`
         };
       }
-      throw err;
-    }
+      if (!corte) {
+        const insCorte = db.prepare('INSERT INTO cortes_semanales (semana, ano, estado) VALUES (?, ?, ?)');
+        const info = insCorte.run(semana, ano, 'ABIERTO');
+        corte = { id: Number(info.lastInsertRowid), estado: 'ABIERTO' };
+      }
+
+      const capturaId = `CAP-${ano}-W${String(semana).padStart(2, '0')}-${enteId}`;
+      const payloadJson = JSON.stringify(payload);
+
+      try {
+        const stmtCaptura = db.prepare(`
+          INSERT INTO registros_captura (id, corte_id, ente_id, usuario_id, idempotency_key, audit_hash, payload_json)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `);
+        stmtCaptura.run(capturaId, corte.id, enteId, usuarioId, idempotencyKey, auditHash, payloadJson);
+
+        // Guardar indicadores desglosados si vienen provistos
+        if (indicadores && indicadores.length > 0) {
+          const stmtInd = db.prepare(`
+            INSERT INTO valores_indicador (captura_id, codigo_indicador, valor_calculado, variables_json, estatus_evaluacion)
+            VALUES (?, ?, ?, ?, ?)
+          `);
+          for (const ind of indicadores) {
+            stmtInd.run(capturaId, ind.codigo, ind.valor, JSON.stringify(ind.variables || {}), ind.estatus);
+          }
+        }
+
+        AuditService.logEvent({
+          eventType: 'CAPTURA_REGISTRADA',
+          actorId: usuarioId,
+          actorRole: params.auditContext?.actorRole,
+          sessionId: params.auditContext?.sessionId,
+          entityType: 'registro_captura',
+          entityId: capturaId,
+          result: 'SUCCESS',
+          details: { semana, ano, enteId, indicadores: indicadores?.length || 0 }
+        });
+
+        return {
+          success: true,
+          message: `Captura ${capturaId} registrada exitosamente bajo corte N° ${semana}/${ano}.`,
+          id: capturaId
+        };
+      } catch (err: any) {
+        // Manejo de idempotencia matemática
+        if (err.message && err.message.includes('UNIQUE constraint failed')) {
+          return {
+            success: true,
+            duplicado: true,
+            message: `Idempotencia activada: La captura para ${enteId} en semana ${semana}/${ano} ya se encuentra registrada inmutablemente.`,
+            id: capturaId
+          };
+        }
+        throw err;
+      }
+    });
   }
 
   // =========================================================================
@@ -490,6 +572,8 @@ export class SqliteStore {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
+    const bootstrapPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD;
+
     for (const u of INITIAL_USERS) {
       let enrolamiento: EnrollmentStatus = 'PRECARGADO';
       let passHash: string | null = null;
@@ -498,23 +582,21 @@ export class SqliteStore {
       let deviceNombre: string | null = null;
       let fechaEnr: string | null = null;
 
-      // Administrador principal precargado como ENROLADO por defecto
-      if (u.rolSistema === 'SUPER_ADMIN') {
-        enrolamiento = 'ENROLADO';
-        const hashed = PasswordCryptoService.hashPassword('admin123');
+      // El primer SUPER_ADMIN solo se crea con una contraseña de bootstrap
+      // explícita. No se aceptan credenciales por defecto.
+      if (
+        u.rolSistema === 'SUPER_ADMIN' &&
+        bootstrapPassword &&
+        bootstrapPassword.length >= 12
+      ) {
+        enrolamiento = 'PRECARGADO';
+        const hashed = PasswordCryptoService.hashPassword(bootstrapPassword);
         passHash = hashed.hash;
         passSalt = hashed.salt;
-        deviceId = 'DEV-SYSADMIN-DEFAULT-01';
-        deviceNombre = 'Estación Central DGTI (Linux)';
-        fechaEnr = '2026-01-15 08:00:00';
-      } else if (u.rolSistema === 'MINISTRO') {
-        enrolamiento = 'ENROLADO';
-        const hashed = PasswordCryptoService.hashPassword('mppci2026');
-        passHash = hashed.hash;
-        passSalt = hashed.salt;
-        deviceId = 'DEV-MINISTRO-DESPACHO-01';
-        deviceNombre = 'Terminal Móvil Despacho';
-        fechaEnr = '2026-02-01 09:30:00';
+        // Sin dispositivo vinculado: el primer ingreso debe formalizar el equipo.
+        deviceId = null;
+        deviceNombre = null;
+        fechaEnr = null;
       }
 
       stmt.run(
@@ -572,6 +654,8 @@ export class SqliteStore {
   static getUsuarioByIdentifier(term: string): any | null {
     this.seedUsuariosIfEmpty();
     const clean = term.trim().toLowerCase();
+    if (!clean) return null;
+
     const cleanDigits = clean.replace(/\D/g, '');
 
     const users = db.prepare('SELECT * FROM usuarios_institucionales').all() as any[];
@@ -581,7 +665,6 @@ export class SqliteStore {
       if (u.cedula.toLowerCase() === clean || u.cedula.toLowerCase() === `v-${clean}`) return true;
       if (u.email.toLowerCase() === clean) return true;
       if (u.id.toLowerCase() === clean) return true;
-      if (`${u.nombre} ${u.apellido}`.toLowerCase().includes(clean)) return true;
       return false;
     });
 
@@ -602,7 +685,9 @@ export class SqliteStore {
   }
 
   /**
-   * Formalización inicial multi-dispositivo de un usuario precargado
+   * Formalización inicial multi-dispositivo de un usuario precargado.
+   * Puede completar los datos faltantes de la ficha (cédula, teléfono, cargo y
+   * dependencia) y consume la invitación de un solo uso cuando existe.
    */
   static formalizeUsuario(params: {
     userId: string;
@@ -610,32 +695,112 @@ export class SqliteStore {
     fotoPerfilUrl: string;
     boundDeviceId: string;
     boundDeviceNombre?: string;
+    cedula?: string;
+    telefono?: string;
+    cargo?: string;
+    dependencia?: string;
   }): { success: boolean; message: string; user?: any } {
     this.seedUsuariosIfEmpty();
-    const { userId, password, fotoPerfilUrl, boundDeviceId, boundDeviceNombre } = params;
+    const {
+      userId,
+      password,
+      fotoPerfilUrl,
+      boundDeviceId,
+      boundDeviceNombre,
+      cedula,
+      telefono,
+      cargo,
+      dependencia
+    } = params;
 
     const user = db.prepare('SELECT * FROM usuarios_institucionales WHERE id = ?').get(userId) as any;
     if (!user) {
       return { success: false, message: 'Funcionario no encontrado para formalización.' };
     }
 
+    if (user.estatus_enrolamiento !== 'PRECARGADO') {
+      return {
+        success: false,
+        message: 'La cuenta ya se encuentra formalizada. Solicite un restablecimiento administrativo si necesita re-enrolarla.'
+      };
+    }
+
+    const currentCedula = String(user.cedula || '');
+    const placeholderCedula = currentCedula.toUpperCase().startsWith('PENDIENTE-');
+
+    let finalCedula = currentCedula;
+    if (cedula !== undefined && String(cedula).trim() !== '') {
+      const normalized = normalizeCedula(cedula);
+      if (!normalized) {
+        return { success: false, message: 'La cédula ingresada no es válida. Use el formato V-12345678 o E-12345678.' };
+      }
+
+      const duplicate = db.prepare(
+        'SELECT id FROM usuarios_institucionales WHERE lower(cedula) = lower(?) AND id <> ?'
+      ).get(normalized, userId) as { id: string } | undefined;
+
+      if (duplicate) {
+        return { success: false, message: 'La cédula ya está registrada en otra cuenta institucional.' };
+      }
+
+      finalCedula = normalized;
+    } else if (placeholderCedula) {
+      return { success: false, message: 'Debe ingresar su cédula de identidad para completar la formalización.' };
+    }
+
+    const currentTelefono = String(user.telefono || '');
+    const finalTelefono = telefono !== undefined && String(telefono).trim() !== ''
+      ? String(telefono).trim()
+      : currentTelefono;
+
+    if (!finalTelefono || finalTelefono.toUpperCase() === 'PENDIENTE') {
+      return { success: false, message: 'Debe ingresar un teléfono de contacto para completar la formalización.' };
+    }
+
+    const finalCargo = cargo !== undefined && String(cargo).trim() !== '' ? String(cargo).trim() : user.cargo;
+    const finalDependencia = dependencia !== undefined && String(dependencia).trim() !== ''
+      ? String(dependencia).trim()
+      : user.dependencia;
+
     const { hash, salt } = PasswordCryptoService.hashPassword(password);
     const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
 
-    db.prepare(`
-      UPDATE usuarios_institucionales
-      SET 
-        estatus_enrolamiento = 'ENROLADO',
-        password_hash = ?,
-        password_salt = ?,
-        bound_device_id = ?,
-        bound_device_nombre = ?,
-        foto_perfil_url = ?,
-        fecha_enrolamiento = ?,
-        intentos_fallidos = 0,
-        updated_at = datetime('now')
-      WHERE id = ?
-    `).run(hash, salt, boundDeviceId, boundDeviceNombre || 'Dispositivo Institucional', fotoPerfilUrl, now, userId);
+    withTransaction(() => {
+      db.prepare(`
+        UPDATE usuarios_institucionales
+        SET
+          cedula = ?,
+          telefono = ?,
+          cargo = ?,
+          dependencia = ?,
+          estatus_enrolamiento = 'ENROLADO',
+          password_hash = ?,
+          password_salt = ?,
+          bound_device_id = ?,
+          bound_device_nombre = ?,
+          foto_perfil_url = ?,
+          fecha_enrolamiento = ?,
+          formalization_invite_used_at = CASE
+            WHEN formalization_invite_hash IS NOT NULL THEN datetime('now')
+            ELSE formalization_invite_used_at
+          END,
+          intentos_fallidos = 0,
+          updated_at = datetime('now')
+        WHERE id = ?
+      `).run(
+        finalCedula,
+        finalTelefono,
+        finalCargo,
+        finalDependencia,
+        hash,
+        salt,
+        boundDeviceId,
+        boundDeviceNombre || 'Dispositivo Institucional',
+        fotoPerfilUrl,
+        now,
+        userId
+      );
+    });
 
     return {
       success: true,
@@ -643,6 +808,363 @@ export class SqliteStore {
       user: this.getUsuarioByIdentifier(userId)
     };
   }
+
+  /**
+   * Agrupa las cuentas PRECARGADO con invitación vigente para el selector
+   * público ente → funcionario. No expone correo, cédula ni teléfono.
+   */
+  static getPreloadedFormalizationGroups(): Array<{
+    code: string;
+    nombre: string;
+    usuarios: Array<{ id: string; nombre: string; apellido: string; cargo: string }>;
+  }> {
+    const rows = db.prepare(`
+      SELECT id, nombre, apellido, ente_adscrito, dependencia, cargo
+      FROM usuarios_institucionales
+      WHERE estatus_enrolamiento = 'PRECARGADO'
+        AND formalization_invite_hash IS NOT NULL
+        AND formalization_invite_used_at IS NULL
+        AND formalization_invite_exp IS NOT NULL
+        AND formalization_invite_exp > ?
+      ORDER BY ente_adscrito ASC, apellido ASC, nombre ASC
+    `).all(Date.now()) as Array<{
+      id: string;
+      nombre: string;
+      apellido: string;
+      ente_adscrito: string;
+      dependencia: string;
+      cargo: string;
+    }>;
+
+    const groups = new Map<string, {
+      code: string;
+      nombre: string;
+      usuarios: Array<{ id: string; nombre: string; apellido: string; cargo: string }>;
+    }>();
+
+    for (const row of rows) {
+      const code = row.ente_adscrito || 'SIN_ENTE';
+      if (!groups.has(code)) {
+        groups.set(code, {
+          code,
+          nombre: row.dependencia || code,
+          usuarios: []
+        });
+      }
+      groups.get(code)!.usuarios.push({
+        id: row.id,
+        nombre: row.nombre,
+        apellido: row.apellido,
+        cargo: row.cargo
+      });
+    }
+
+    return Array.from(groups.values()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  }
+
+  /**
+   * Verifica una invitación de formalización sin consumirla. El código se
+   * compara por HMAC y se exige que la cuenta siga PRECARGADO y vigente.
+   */
+  static verifyFormalizationInvite(
+    userId: string,
+    inviteCode: string
+  ): { success: boolean; error?: string; user?: any } {
+    this.seedUsuariosIfEmpty();
+
+    const user = db.prepare('SELECT * FROM usuarios_institucionales WHERE id = ?').get(userId) as any;
+    if (!user) {
+      return { success: false, error: 'La cuenta seleccionada no existe.' };
+    }
+
+    if (user.estatus_enrolamiento !== 'PRECARGADO') {
+      return { success: false, error: 'La cuenta ya no está pendiente de formalización.' };
+    }
+
+    if (!user.formalization_invite_hash || user.formalization_invite_used_at) {
+      return { success: false, error: 'El código de invitación no es válido o ya fue utilizado.' };
+    }
+
+    if (!user.formalization_invite_exp || Number(user.formalization_invite_exp) <= Date.now()) {
+      return { success: false, error: 'El código de invitación ha vencido. Solicite uno nuevo al administrador.' };
+    }
+
+    const expected = String(user.formalization_invite_hash).toLowerCase();
+    const actual = hashFormalizationInvite(user.id, inviteCode).toLowerCase();
+
+    if (!safeCompareHex(expected, actual)) {
+      return { success: false, error: 'Código de invitación inválido.' };
+    }
+
+    return { success: true, user: this.getUsuarioByIdentifier(user.id) };
+  }
+
+  /**
+   * Marca una invitación como utilizada (idempotente).
+   */
+  static markFormalizationInviteUsed(userId: string): void {
+    db.prepare(`
+      UPDATE usuarios_institucionales
+      SET formalization_invite_used_at = COALESCE(formalization_invite_used_at, datetime('now')),
+          updated_at = datetime('now')
+      WHERE id = ?
+    `).run(userId);
+  }
+
+  // =========================================================================
+  // SOLICITUDES PÚBLICAS DE REGISTRO
+  // =========================================================================
+
+  private static nextRegistrationRequestId(): string {
+    const row = db.prepare(
+      "SELECT id FROM solicitudes_registro ORDER BY id DESC LIMIT 1"
+    ).get() as { id: string } | undefined;
+    const last = row?.id ? Number(String(row.id).replace(/\D/g, '')) || 0 : 0;
+    return `SOL-${String(last + 1).padStart(4, '0')}`;
+  }
+
+  private static nextUserId(): string {
+    const row = db.prepare(
+      "SELECT id FROM usuarios_institucionales WHERE id LIKE 'USR-%' ORDER BY id DESC LIMIT 1"
+    ).get() as { id: string } | undefined;
+    const last = row?.id ? Number(String(row.id).replace(/\D/g, '')) || 0 : 0;
+    return `USR-${String(last + 1).padStart(3, '0')}`;
+  }
+
+  /**
+   * Registra una solicitud pública. No crea la cuenta ni concede acceso.
+   */
+  static createRegistrationRequest(params: {
+    enteAdscrito: string;
+    nombre: string;
+    apellido: string;
+    cedula: string;
+    email: string;
+    telefono: string;
+    cargo: string;
+    dependencia?: string;
+  }): { success: boolean; message: string; requestId?: string } {
+    const ente = getRegistrationEnte(String(params.enteAdscrito || '').trim());
+    if (!ente) {
+      return { success: false, message: 'El ente seleccionado no está habilitado para registro.' };
+    }
+
+    const nombre = String(params.nombre || '').trim();
+    const apellido = String(params.apellido || '').trim();
+    const cargo = String(params.cargo || '').trim();
+    const email = String(params.email || '').trim().toLowerCase();
+    const telefono = String(params.telefono || '').trim();
+    const cedula = normalizeCedula(params.cedula);
+
+    if (!nombre || !apellido || !cargo) {
+      return { success: false, message: 'Complete nombre, apellido y cargo.' };
+    }
+
+    if (!cedula) {
+      return { success: false, message: 'La cédula debe tener el formato V-12345678 o E-12345678.' };
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { success: false, message: 'Ingrese un correo electrónico válido.' };
+    }
+
+    if (telefono.replace(/\D/g, '').length < 7) {
+      return { success: false, message: 'Ingrese un teléfono de contacto válido.' };
+    }
+
+    const existingUser = db.prepare(`
+      SELECT id FROM usuarios_institucionales
+      WHERE lower(email) = lower(?) OR lower(cedula) = lower(?)
+    `).get(email, cedula) as { id: string } | undefined;
+
+    if (existingUser) {
+      return {
+        success: false,
+        message: 'Ya existe una cuenta con ese correo o cédula. Use la formalización por invitación o contacte al administrador.'
+      };
+    }
+
+    const existingRequest = db.prepare(`
+      SELECT id FROM solicitudes_registro
+      WHERE estado = 'PENDIENTE' AND (lower(email) = lower(?) OR lower(cedula) = lower(?))
+    `).get(email, cedula) as { id: string } | undefined;
+
+    if (existingRequest) {
+      return { success: false, message: 'Ya existe una solicitud pendiente con esos datos.' };
+    }
+
+    const requestId = this.nextRegistrationRequestId();
+    const now = new Date().toISOString();
+
+    db.prepare(`
+      INSERT INTO solicitudes_registro (
+        id, ente_adscrito, nombre, apellido, cedula, email, telefono,
+        cargo, dependencia, estado, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDIENTE', ?, ?)
+    `).run(
+      requestId,
+      ente.id,
+      nombre,
+      apellido,
+      cedula,
+      email,
+      telefono,
+      cargo,
+      String(params.dependencia || ente.nombre).trim() || ente.nombre,
+      now,
+      now
+    );
+
+    return {
+      success: true,
+      message: 'Solicitud registrada. Queda pendiente de revisión por el administrador institucional.',
+      requestId
+    };
+  }
+
+  static getRegistrationRequests(estado?: string): any[] {
+    if (estado) {
+      return db.prepare(
+        'SELECT * FROM solicitudes_registro WHERE estado = ? ORDER BY created_at DESC'
+      ).all(estado);
+    }
+    return db.prepare(
+      'SELECT * FROM solicitudes_registro ORDER BY created_at DESC'
+    ).all();
+  }
+
+  /**
+   * Aprueba una solicitud: crea la cuenta PRECARGADO y emite una invitación.
+   * El código en claro solo se devuelve en esta respuesta.
+   */
+  static approveRegistrationRequest(
+    requestId: string,
+    reviewerId: string
+  ): {
+    success: boolean;
+    message: string;
+    user?: any;
+    inviteCode?: string;
+    inviteExpiresAt?: string;
+  } {
+    const request = db.prepare(
+      'SELECT * FROM solicitudes_registro WHERE id = ?'
+    ).get(requestId) as any;
+
+    if (!request) {
+      return { success: false, message: 'La solicitud no existe.' };
+    }
+
+    if (request.estado !== 'PENDIENTE') {
+      return { success: false, message: 'La solicitud ya fue revisada.' };
+    }
+
+    const ente = getRegistrationEnte(request.ente_adscrito);
+    if (!ente) {
+      return { success: false, message: 'El ente de la solicitud no está habilitado.' };
+    }
+
+    const duplicate = db.prepare(`
+      SELECT id FROM usuarios_institucionales
+      WHERE lower(email) = lower(?) OR lower(cedula) = lower(?)
+    `).get(request.email, request.cedula) as { id: string } | undefined;
+
+    if (duplicate) {
+      return {
+        success: false,
+        message: 'Ya existe una cuenta con el correo o la cédula de esta solicitud. Revise el directorio antes de aprobar.'
+      };
+    }
+
+    const userId = this.nextUserId();
+    const inviteCode = generateFormalizationInviteCode();
+    const inviteHash = hashFormalizationInvite(userId, inviteCode);
+    const inviteExpiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
+    const now = new Date().toISOString();
+    const avatarPalette = [
+      'bg-blue-700 text-white border-blue-500',
+      'bg-emerald-700 text-white border-emerald-500',
+      'bg-indigo-700 text-white border-indigo-500',
+      'bg-teal-700 text-white border-teal-500',
+      'bg-cyan-700 text-white border-cyan-500',
+      'bg-amber-700 text-white border-amber-500',
+      'bg-rose-700 text-white border-rose-500'
+    ];
+    const avatarBg = avatarPalette[Number(userId.replace(/\D/g, '')) % avatarPalette.length];
+
+    withTransaction(() => {
+      db.prepare(`
+        INSERT INTO usuarios_institucionales (
+          id, cedula, nombre, apellido, email, telefono, telegram, ente_adscrito,
+          cargo, dependencia, rol_sistema, raci_role, estado, nivel_acceso, permisos_modulos,
+          estatus_enrolamiento, password_hash, password_salt, bound_device_id, bound_device_nombre,
+          foto_perfil_url, fecha_enrolamiento, ultimo_acceso, avatar_bg,
+          formalization_invite_hash, formalization_invite_exp
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        userId,
+        request.cedula,
+        request.nombre,
+        request.apellido,
+        request.email,
+        request.telefono,
+        null,
+        ente.id,
+        request.cargo,
+        request.dependencia || ente.nombre,
+        'SALA_OPERATIVA_ENTE',
+        'DIRECTOR_OPERACIONES',
+        'ACTIVO',
+        'CAPTURA_EDICION',
+        JSON.stringify(defaultPermissionsForEnte(ente)),
+        'PRECARGADO',
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        avatarBg,
+        inviteHash,
+        inviteExpiresAt
+      );
+
+      db.prepare(`
+        UPDATE solicitudes_registro
+        SET estado = 'APROBADA', reviewed_by = ?, reviewed_at = ?, updated_at = ?
+        WHERE id = ?
+      `).run(reviewerId, now, now, requestId);
+    });
+
+    return {
+      success: true,
+      message: `Solicitud aprobada. Cuenta ${userId} creada en estado PRECARGADO.`,
+      user: this.getUsuarioByIdentifier(userId),
+      inviteCode,
+      inviteExpiresAt: new Date(inviteExpiresAt).toISOString()
+    };
+  }
+
+  static rejectRegistrationRequest(
+    requestId: string,
+    reviewerId: string,
+    motivo: string
+  ): { success: boolean; message: string } {
+    const now = new Date().toISOString();
+    const info = db.prepare(`
+      UPDATE solicitudes_registro
+      SET estado = 'RECHAZADA', motivo_rechazo = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ?
+      WHERE id = ? AND estado = 'PENDIENTE'
+    `).run(String(motivo || 'Sin motivo indicado').slice(0, 500), reviewerId, now, now, requestId);
+
+    if (!info.changes) {
+      return { success: false, message: 'La solicitud no existe o ya fue revisada.' };
+    }
+
+    return { success: true, message: 'Solicitud rechazada.' };
+  }
+
 
   /**
    * Paso 1 de Recuperación: verificación de identidad con cédula y datos de nómina (email o teléfono)
@@ -669,11 +1191,11 @@ export class SqliteStore {
       return { success: false, message: 'Cédula no encontrada en el registro de nómina.' };
     }
 
-    // Verificar coincidencia con correo o teléfono institucional registrado
+    // Verificar coincidencia exacta con correo o teléfono institucional registrado
     const emailMatch = user.email.toLowerCase() === cleanContact;
     const phoneClean = user.telefono.replace(/\D/g, '');
     const inputPhoneClean = cleanContact.replace(/\D/g, '');
-    const phoneMatch = phoneClean && inputPhoneClean && phoneClean.includes(inputPhoneClean);
+    const phoneMatch = !!phoneClean && !!inputPhoneClean && phoneClean === inputPhoneClean;
 
     if (!emailMatch && !phoneMatch) {
       return {
@@ -777,6 +1299,7 @@ export class SqliteStore {
       SET 
         password_hash = ?,
         password_salt = ?,
+        estado = 'ACTIVO',
         intentos_fallidos = 0,
         updated_at = datetime('now')
       WHERE id = ?
@@ -817,5 +1340,82 @@ export class SqliteStore {
       success: true,
       message: `Funcionario ${user.nombre} ${user.apellido} restablecido al estatus PRECARGADO. Se forzará la formalización de dispositivo y foto en su próximo ingreso.`
     };
+  }
+
+  /**
+   * Registra un intento fallido y bloquea la cuenta tras cinco intentos.
+   */
+  static registerFailedLogin(userId: string, maxAttempts = 5): { bloqueado: boolean } {
+    const row = db.prepare('SELECT intentos_fallidos FROM usuarios_institucionales WHERE id = ?')
+      .get(userId) as { intentos_fallidos: number } | undefined;
+    if (!row) return { bloqueado: false };
+
+    const attempts = (row.intentos_fallidos || 0) + 1;
+    const bloqueado = attempts >= maxAttempts;
+    db.prepare(`
+      UPDATE usuarios_institucionales
+      SET intentos_fallidos = ?,
+          estado = CASE WHEN ? THEN 'BLOQUEADO' ELSE estado END,
+          updated_at = datetime('now')
+      WHERE id = ?
+    `).run(attempts, bloqueado ? 1 : 0, userId);
+
+    return { bloqueado };
+  }
+
+  /**
+   * Reinicia el contador de intentos y registra el último acceso.
+   */
+  static registerSuccessfulLogin(userId: string): void {
+    db.prepare(`
+      UPDATE usuarios_institucionales
+      SET intentos_fallidos = 0,
+          ultimo_acceso = datetime('now'),
+          updated_at = datetime('now')
+      WHERE id = ?
+    `).run(userId);
+  }
+
+  /**
+   * Invalida credenciales históricas conocidas (admin123, mppci2026, 123456).
+   * Se ejecuta una sola vez sobre bases preexistentes para eliminar los seeds
+   * inseguros de versiones anteriores.
+   */
+  static invalidateKnownDefaultCredentials(): void {
+    const migrationKey = 'security_migration_default_creds_v1';
+    const done = db.prepare('SELECT value FROM system_state WHERE key = ?').get(migrationKey);
+    if (done) return;
+
+    const defaults = ['admin123', 'mppci2026', '123456'];
+    const users = db.prepare(`
+      SELECT id, password_hash, password_salt
+      FROM usuarios_institucionales
+      WHERE password_hash IS NOT NULL AND password_salt IS NOT NULL
+    `).all() as Array<{ id: string; password_hash: string; password_salt: string }>;
+
+    for (const user of users) {
+      const usesDefault = defaults.some(secret =>
+        PasswordCryptoService.verifyPassword(secret, user.password_hash, user.password_salt)
+      );
+      if (usesDefault) {
+        db.prepare(`
+          UPDATE usuarios_institucionales
+          SET password_hash = NULL,
+              password_salt = NULL,
+              estatus_enrolamiento = 'PRECARGADO',
+              bound_device_id = NULL,
+              bound_device_nombre = NULL,
+              intentos_fallidos = 0,
+              updated_at = datetime('now')
+          WHERE id = ?
+        `).run(user.id);
+      }
+    }
+
+    db.prepare(`
+      INSERT INTO system_state (key, value, updated_at)
+      VALUES (?, ?, datetime('now'))
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+    `).run(migrationKey, new Date().toISOString());
   }
 }
