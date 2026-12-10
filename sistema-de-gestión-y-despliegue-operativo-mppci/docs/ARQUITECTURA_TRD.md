@@ -25,7 +25,6 @@ flowchart TD
     subgraph SERVIDOR["Backend Soberano (Node.js 22 + Express)"]
         AUTH["Middleware RBAC & Criptografía (node:crypto)"]
         CTRL["Controladores de Dominio (C-Level, NOC, Medios, Ejes)"]
-        HEUR["Motor Heurístico de Diagnóstico Soberano"]
         SCIC["Motor de Fórmulas Matemáticas SCIC"]
     end
 
@@ -40,7 +39,6 @@ flowchart TD
     SW --> STORE
     REST --> AUTH
     AUTH --> CTRL
-    CTRL --> HEUR
     CTRL --> SCIC
     CTRL --> SQLITE
     CTRL --> AUDIT
@@ -72,15 +70,18 @@ sistema-de-gestión-y-despliegue-operativo-mppci/
 │   ├── controllers/                # Controladores delgados por dominio
 │   ├── middleware/                 # Validación de RBAC, sanitización y auditoría
 │   ├── routes/                     # Definición de rutas REST (/api/v1/...)
-│   ├── services/                   # Motores heurísticos, sellos criptográficos, SCIC
+│   ├── services/                   # Servicios de dominio, sellos criptográficos y SCIC
 │   ├── db/                         # Migraciones, esquemas SQLite y seeds
 │   └── server.ts                   # Punto de arranque Express y Vite Middleware
 ├── src/                            # Frontend React 19
 │   ├── components/                 # Módulos visuales, formularios y tableros
-│   │   └── dashboards/             # Los 5 tableros especializados (C-Level, NOC, etc.)
+│   │   ├── OperationalStageNav.tsx # Selector del flujo operativo en tres etapas
+│   │   ├── FrequencyComplianceBoard.tsx # Cumplimiento por frecuencia SCIC
+│   │   └── dashboards/             # Los 5 tableros especializados (solo Máxima Autoridad)
 │   ├── data/                       # Indicadores SCIC, usuarios y vectores geográficos
 │   ├── types/                      # Interfaces TypeScript estrictas
 │   ├── utils/                      # Motores de fórmulas, exportadores PDF/Excel, permisos
+│   │   └── operationalStages.ts    # Acceso por etapa y reserva de tableros especializados
 │   └── App.tsx                     # Enrutador principal y control de sesión
 ├── docs/                           # Inventario Documental Estándar (Guía Maestra)
 │   ├── PRD.md                      # Requisitos de Producto

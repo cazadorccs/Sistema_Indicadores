@@ -45,6 +45,29 @@
   - **Cuando** se evalúa la fórmula,
   - **Entonces** el sistema debe retornar `0` sin producir errores de división por cero ni excepciones de ejecución.
 
+### RF-05: Flujo Operativo en Tres Etapas
+* **Historia:** Como usuario autorizado, quiero recorrer la operación en tres etapas claras para capturar, revisar el territorio y medir el cumplimiento sin perderme entre módulos.
+* **Criterios de Aceptación:**
+  - **Dado** que el usuario inicia sesión con permisos operativos,
+  - **Cuando** accede al espacio de trabajo,
+  - **Entonces** visualiza un selector de tres etapas: Formularios Oficiales, Tablero Principal y Cumplimiento por Frecuencia SCIC.
+  - **Dado** que el usuario no tiene autorización de captura,
+  - **Cuando** se muestra el selector,
+  - **Entonces** la etapa de Formularios Oficiales aparece como restringida y no permite el acceso.
+  - **Dado** que el usuario accede a la etapa de Formularios Oficiales,
+  - **Cuando** diligencia la planilla,
+  - **Entonces** solo ve los indicadores habilitados en el checklist de su ente.
+
+### RF-06: Reserva del Tablero de Control Especializado
+* **Historia:** Como Máxima Autoridad, quiero que los tableros especializados sean una vista reservada a mi perfil para evitar que se confundan con el flujo operativo general.
+* **Criterios de Aceptación:**
+  - **Dado** un usuario con `raciRole = MAXIMA_AUTORIDAD` o `rolSistema = MINISTRO`,
+  - **Cuando** navega por el sistema,
+  - **Entonces** puede acceder al Tablero de control especializado.
+  - **Dado** cualquier otro perfil, incluido `SUPER_ADMIN` sin simulación,
+  - **Cuando** intenta ver o navegar directamente a un tablero especializado,
+  - **Entonces** el tablero no se muestra en el menú y la aplicación bloquea el acceso con la guarda RBAC.
+
 ---
 
 ## 2. Requisitos No Funcionales (RNF)

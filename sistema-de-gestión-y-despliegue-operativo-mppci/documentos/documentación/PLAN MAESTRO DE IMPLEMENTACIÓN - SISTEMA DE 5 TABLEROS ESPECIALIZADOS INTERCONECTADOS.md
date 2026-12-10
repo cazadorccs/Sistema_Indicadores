@@ -2,6 +2,8 @@
 ### Ministerio del Poder Popular para la Comunicación e Información (MPPCI)
 **Vicepresidencia Sectorial de Comunicación y Cultura (VSCC)**
 
+> **DOCUMENTO HISTÓRICO PARCIAL (archivado).** Las referencias a síntesis con IA, generación de contranarrativas con Gemini y sus botones describen una capacidad retirada del SGDO-VSCC (ver `docs/adr/ADR-0002-retiro-analisis-asistido-ia.md`). Los tableros, la captura semanal y el refrendo descritos continúan vigentes; consulte `docs/ARQUITECTURA_TRD.md` para el estado actual.
+
 ---
 
 ## 1. ARQUITECTURA DE DATOS CENTRALIZADA (CENTRAL DATA HUB)

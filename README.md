@@ -8,7 +8,7 @@ Plataforma unificada de gestión, telemetría institucional, procesamiento sober
 
 - **sistema-de-gestión-y-despliegue-operativo-mppci/**
   - **Frontend:** Single Page Application (SPA) construida con React 19, TypeScript, Tailwind CSS y Lucide Icons.
-  - **Backend Soberano:** API REST en Node 22 + Express con autenticación PBKDF2/scrypt, tokens de sesión HMAC-SHA256 y sellado inmutable mediante Árboles de Merkle RFC 6962.
+  - **Backend Soberano:** API REST en Node 22 + Express con autenticación `scrypt`, tokens de sesión HMAC-SHA256, RBAC server-side y sellado mediante Árboles de Merkle con separación de dominios.
   - **Persistencia Soberana:** Motor SQLite local en modo WAL (`backend/data/sgdo_soberano.db`) sin dependencias de servicios externos ni telemetría en la nube.
   - **Suites de Pruebas:** Pruebas automatizadas unitarias, de integración, seguridad criptográfica y segregación RBAC.
   - **Corpus Documental:** Especificaciones de requisitos (SRS), arquitectura técnica (TRD), modelo de datos, seguridad y manuales en `docs/`.
@@ -29,7 +29,7 @@ Plataforma unificada de gestión, telemetría institucional, procesamiento sober
 - **Almacenamiento Local Soberano:** Cero transmisión de telemetría a servicios en la nube privativos.
 - **Protección Criptográfica de Credenciales:** Contraseñas hasheadas con `scrypt` y sales pseudoaleatorias criptográficamente seguras de 16 bytes.
 - **Enrolamiento Multi-Dispositivo:** Verificación de primer ingreso, captura de fotografía oficial (`capture="user"`) y vinculación de huella digital del dispositivo (`bound_device_id`).
-- **Autoservicio de Recuperación:** Verificación en dos pasos con nómina oficial y emisión de tokens temporales HMAC-SHA256 con ventana estricta de validez de 15 minutos.
+- **Recuperación Controlada:** La recuperación automática permanece deshabilitada hasta contar con un canal institucional seguro de entrega del código OTP. El restablecimiento se realiza mediante el procedimiento administrativo `npm run bootstrap:admin` o el panel de superadministración.
 - **Cabeceras de Protección Web:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(self), microphone=(), geolocation=()`.
 - **Idempotencia y Trazabilidad:** Restricción matemática de capturas semanales y refrendo ministerial con raíz de Merkle RFC 6962.
 
@@ -38,7 +38,7 @@ Plataforma unificada de gestión, telemetría institucional, procesamiento sober
 ## 🚀 Puesta en Marcha (Desarrollo Local)
 
 ### Requisitos Previos
-- Node.js 20+ (recomendado Node.js 22 LTS).
+- Node.js 22.5+ (por el módulo `node:sqlite`).
 - npm 10+.
 
 ### Instalación y Ejecución

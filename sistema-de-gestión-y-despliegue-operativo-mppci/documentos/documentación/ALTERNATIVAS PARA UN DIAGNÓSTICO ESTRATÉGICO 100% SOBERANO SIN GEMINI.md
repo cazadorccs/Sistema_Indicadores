@@ -7,6 +7,8 @@
 
 # Alternativas para un Diagnóstico Estratégico 100% Soberano sin Gemini
 
+> **DOCUMENTO HISTÓRICO (archivado).** Esta especificación describe una capacidad de diagnóstico estratégico y generación de contranarrativas que fue retirada del SGDO-VSCC. No debe interpretarse como funcionalidad activa. La decisión vigente consta en `docs/adr/ADR-0002-retiro-analisis-asistido-ia.md`.
+
 ## Introducción y Doctrina de Seguridad de la Información
 
 El presente documento técnico establece los lineamientos metodológicos y arquitectónicos para garantizar la **independencia tecnológica, soberanía de datos y seguridad de Estado** en el procesamiento del **Diagnóstico Estratégico Automatizado** dentro del Sistema de Gestión y Despliegue Operativo (SGDO-VSCC). 

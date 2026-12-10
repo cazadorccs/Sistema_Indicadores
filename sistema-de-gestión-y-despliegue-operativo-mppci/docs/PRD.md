@@ -27,6 +27,7 @@ El sistema garantiza que la Máxima Autoridad Ministerial (Ministro/Vicepresiden
    - **Digital & Redes:** Resonancia en plataformas digitales y combate contra la desinformación.
    - **Medios:** Pases en vivo, notas de prensa y piezas emitidas en tiempo real.
 4. **Cero Confianza e Inmutabilidad Forense:** Garantizar mediante sellos SHA-256 y árboles de Merkle que ningún registro de cierre semanal pueda ser adulterado retrospectivamente.
+5. **Flujo operativo en tres etapas:** ordenar la experiencia de los usuarios en (1) Formularios Oficiales para Recabar Información, conforme al checklist de indicadores por ente; (2) Tablero Principal con el mapa y el levantamiento operativo; y (3) Tablero de Cumplimiento por Frecuencia SCIC. El Tablero de control especializado (C-Level, Ciberdefensa, NOC, Digital y Operatividad) queda reservado a la Máxima Autoridad y no se muestra a los demás perfiles.
 
 ---
 

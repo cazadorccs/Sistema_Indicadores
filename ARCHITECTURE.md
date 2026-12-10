@@ -13,7 +13,7 @@ Este diagrama delimita con precisión las responsabilidades de cada contenedor l
 ```mermaid
 flowchart TD
     subgraph Actores["Actores y Roles Institucionales"]
-        UserMinistro["Ministro / Máxima Autoridad<br/>(Firma C-Level, Síntesis IA)"]
+        UserMinistro["Ministro / Máxima Autoridad<br/>(Firma C-Level, Revisión Ejecutiva)"]
         UserDirector["Directores de Operaciones<br/>(Supervisión, Asignación Claves)"]
         UserSala["Salas Operativas de Ente<br/>(Captura Semanal: VTV, RNV, REDTV)"]
         UserAuditor["Auditor Contralor<br/>(Verificación Merkle, Anti-repudio)"]
@@ -95,9 +95,15 @@ graph TD
         IndexHtml["index.html"] --> MainTsx["src/main.tsx"]
         MainTsx --> AppTsx["src/App.tsx"]
 
+        %% Flujo operativo: formularios, mapa y cumplimiento SCIC.
+        %% El Tablero de control especializado queda reservado a la Máxima Autoridad.
+
+
         subgraph NucleoApp["Vistas Principales y Conmutador de Módulos"]
             AppTsx --> LoginMod["components/LoginModule.tsx"]
+            AppTsx --> StageNav["components/OperationalStageNav.tsx"]
             AppTsx --> ExecDash["components/ExecutiveDashboard.tsx"]
+            AppTsx --> FreqBoard["components/FrequencyComplianceBoard.tsx"]
             AppTsx --> DataCap["components/DataCaptureModule.tsx"]
             AppTsx --> UserPanel["components/UserManagementPanel.tsx"]
             AppTsx --> ScicCat["components/ScicCatalogModule.tsx"]
@@ -108,7 +114,6 @@ graph TD
         subgraph ModalesTransversales["Modales de Apoyo y Seguridad"]
             AppTsx --> Pinpointer["components/PinpointerModal.tsx"]
             AppTsx --> BoletinModal["components/BoletinEjecutivoModal.tsx"]
-            AppTsx --> AIBriefModal["components/AIStrategicBriefModal.tsx"]
             LoginMod --> FormModal["components/FormalizationModal.tsx"]
             LoginMod --> RecovModal["components/PasswordRecoveryModal.tsx"]
             FormModal --> PhotoModal["components/PhotoCaptureModal.tsx"]
@@ -116,6 +121,7 @@ graph TD
 
         subgraph UtilidadesCliente["Utilidades y Almacenamiento Local"]
             AppTsx --> OfflineStore["utils/offlineStore.ts (IndexedDB)"]
+            AppTsx --> StageAccess["utils/operationalStages.ts (RBAC por etapa)"]
             Pinpointer --> ScicData["data/scicIndicators.ts"]
             LoginMod --> UsersData["data/usersData.ts"]
             UserPanel --> UsersData
@@ -138,6 +144,7 @@ graph TD
             BackendApp --> R_AuthBackend["backend/routes/auth.routes.ts"]
             BackendApp --> R_CapBackend["backend/routes/captura.routes.ts"]
             BackendApp --> R_DashBackend["backend/routes/dashboards.routes.ts"]
+            BackendApp --> R_NotificationsBackend["backend/routes/notifications.routes.ts"]
             BackendApp --> R_AlertsBackend["backend/routes/alerts.routes.ts"]
             BackendApp --> R_HealthBackend["backend/routes/health.routes.ts"]
         end
@@ -336,7 +343,6 @@ stateDiagram-v2
 
         state VistaMinistro {
             TableroCLevel : Tablero C-Level Presidencial (Macro-8)
-            SintesisIA : Síntesis Estratégica Asistida por IA
             FirmaDigital : Refrendo Ministerial con Árbol de Merkle
         }
 
@@ -508,7 +514,7 @@ Para mantener la integridad estructural del SGDO-VSCC, todo agente de IA o ingen
 | **Antes de Empezar (Prompting & Diseño)** | **Arquitectura C4 (1.1) + ERD (2.1)** | Garantizar que el nuevo requerimiento respete la separación de capas (Frontend/Backend/SQLite) y utilice las columnas relacionales existentes sin inventar campos no persistidos. |
 | **Diseño de Pantallas e Interacción** | **Flujo de Navegación (3.1) + Secuencia (3.2)** | Evitar estados rotos, pantallas huérfanas o rutas no protegidas por el middleware RBAC. |
 | **Depuración y Refactorización** | **Componentes y Dependencias (1.2)** | Identificar qué componentes se verán afectados por un cambio antes de modificar funciones compartidas (`types.ts`, `sqliteStore.ts`, `passwordService.ts`). |
-| **Validación de Calidad** | **Puertas Automatizadas (`npm run quality-gate`)** | Verificar en un solo paso: Tipado estricto (`tsc --noEmit`), suites de pruebas (43 tests en 11 suites), integridad de base de datos SQLite y corpus documental. |
+| **Validación de Calidad** | **Puertas Automatizadas (`npm run quality-gate`)** | Verificar en un solo paso: tipos (`tsc --noEmit`), pruebas aisladas (52 tests en 12 suites), auditoría de dependencias y corpus documental. |
 
 > [!IMPORTANT]
 > Cada vez que se incorpore un nuevo módulo, tabla relacional o servicio en el SGDO-VSCC, este archivo `ARCHITECTURE.md` **debe ser actualizado de manera sincronizada**, garantizando que el diseño y el código fuente permanezcan en perfecta correspondencia.

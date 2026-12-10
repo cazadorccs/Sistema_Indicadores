@@ -10,22 +10,37 @@ Plataforma unificada para la rectoría, seguimiento de indicadores, telemetría 
 
 ## 🚀 Puesta en Marcha Local
 
-**Requisitos:** Node.js v18+
+**Requisitos:** Node.js v22.5+ (por `node:sqlite`) y npm 10+.
 
 1. **Instalar dependencias:**
    ```bash
    npm install
    ```
-2. **Iniciar servidor de desarrollo:**
+2. **Configurar el primer administrador (solo la primera vez):**
+   ```bash
+   # Cree un .env basado en .env.example y defina una clave de al menos 12 caracteres
+   BOOTSTRAP_ADMIN_PASSWORD="clave-institucional-de-bootstrap"
+   npm run bootstrap:admin
+   ```
+3. **Iniciar servidor de desarrollo:**
    ```bash
    npm run dev
    ```
    El sistema quedará disponible en `http://localhost:3000`.
 
+> **Seguridad:** no existen credenciales por defecto. El login sin servidor está
+> deshabilitado. Las rutas operativas y administrativas exigen una sesión
+> persistida y revocable. La auditoría es append-only y los sellos de refrendo
+> están encadenados. La recuperación automática de contraseña permanece
+> deshabilitada hasta contar con un canal institucional seguro de entrega del
+> código OTP.
+
 ---
 
 ## 📚 Documentación Institucional
 
+* [Optimización de Flujos de Trabajo, Skills y Ollama Local](docs/OPTIMIZACION_FLUJOS_TRABAJO.md)
+* [Auditoría Técnica Integral y Plan de Mejora](docs/AUDITORIA_TECNICA_SGDO_VSCC.md)
 * [Registro de Cambios, Gobernanza RBAC y Mejoras de Seguridad](file:///d:/Documents/Mippci/VSCC/Sistema_Indicadores/sistema-de-gestión-y-despliegue-operativo-mppci/documentos/documentación/REGISTRO_DE_CAMBIOS_Y_MEJORAS_SISTEMA_SGDO_VSCC.md)
 * [Directorio de Cuentas y Credenciales de Prueba](file:///d:/Documents/Mippci/VSCC/Sistema_Indicadores/sistema-de-gestión-y-despliegue-operativo-mppci/usuarios.md)
 * [Plan Maestro de 5 Tableros Especializados Interconectados](file:///d:/Documents/Mippci/VSCC/Sistema_Indicadores/sistema-de-gestión-y-despliegue-operativo-mppci/documentos/documentación/PLAN%20MAESTRO%20DE%20IMPLEMENTACIÓN%20-%20SISTEMA%20DE%205%20TABLEROS%20ESPECIALIZADOS%20INTERCONECTADOS.md)

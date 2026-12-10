@@ -162,3 +162,70 @@ CREATE INDEX IF NOT EXISTS idx_captura_ente ON registros_captura(ente_id);
 CREATE INDEX IF NOT EXISTS idx_captura_corte ON registros_captura(corte_id);
 CREATE INDEX IF NOT EXISTS idx_valores_codigo ON valores_indicador(codigo_indicador);
 ```
+
+---
+
+## 3. Extensiones de Fase 1 (sesiones, auditoría y sellos encadenados)
+
+La implementación real añade:
+
+```sql
+CREATE TABLE schema_migrations (
+  version TEXT PRIMARY KEY,
+  applied_at TEXT NOT NULL
+);
+
+CREATE TABLE sessions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  scope TEXT NOT NULL CHECK(scope IN ('session', 'formalization')),
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  revoked_at TEXT,
+  revoked_reason TEXT,
+  last_seen_at TEXT,
+  ip TEXT,
+  user_agent TEXT
+);
+
+CREATE TABLE audit_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sequence INTEGER NOT NULL UNIQUE,
+  event_type TEXT NOT NULL,
+  actor_id TEXT,
+  actor_role TEXT,
+  session_id TEXT,
+  entity_type TEXT,
+  entity_id TEXT,
+  result TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  previous_hash TEXT NOT NULL,
+  event_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+);
+```
+
+`sellos_criptograficos` incorpora `corte_id`, `sequence`, `previous_seal_hash`, `payload_hash`, `formato_version`, `firmante_id` y `kpis_json`. Los sellos anteriores a la Fase 1 quedan como legado (`corte_id`/`sequence`/`previous_seal_hash` nulos) y no se reinterpretan como parte de la cadena.
+
+Triggers `prevent_sellos_update`, `prevent_sellos_delete`, `prevent_audit_update` y `prevent_audit_delete` impiden modificaciones normales. Esto detecta/previene alteraciones desde la aplicación; no protege contra un administrador con acceso directo al archivo SQLite.
+
+### Extensiones de mitigación Fase 2
+
+```sql
+CREATE TABLE kpi_definitions (
+  code TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  formula_version TEXT NOT NULL,
+  required INTEGER NOT NULL DEFAULT 1,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+
+-- Columnas añadidas
+ALTER TABLE cortes_semanales ADD COLUMN kpi_snapshot_json TEXT;
+ALTER TABLE cortes_semanales ADD COLUMN kpi_formula_version TEXT;
+ALTER TABLE cortes_semanales ADD COLUMN capture_count INTEGER;
+ALTER TABLE sellos_criptograficos ADD COLUMN payload_json TEXT;
+```
+
+`KpiService` calcula los 8 KPIs desde `valores_indicador` del corte. La versión V1 usa promedio simple por código; debe sustituirse por la fórmula metodológica aprobada. Triggers `prevent_captura_*_closed` bloquean capturas posteriores al cierre.
