@@ -1,0 +1,11 @@
+FROM qwen3.5:4b
+
+# Contexto acotado para revisiones rápidas y reproducibles.
+# Evita reservar el contexto máximo del modelo base (262144 tokens).
+PARAMETER num_ctx 16384
+
+# Límite de salida para impedir respuestas interminables.
+PARAMETER num_predict 1200
+
+# Respuestas más deterministas para revisión técnica.
+PARAMETER temperature 0.1

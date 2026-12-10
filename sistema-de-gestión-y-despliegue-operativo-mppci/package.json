@@ -5,16 +5,19 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "test": "tsx --test \"tests/**/*.test.ts\"",
+    "test": "node scripts/run_tests.js",
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
-    "start": "node dist/server.cjs",
+    "start": "node scripts/start_prod.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "quality-gate": "node scripts/quality_gate.js",
+    "bootstrap:admin": "tsx scripts/bootstrap_admin.ts",
+    "ollama:setup": "node scripts/setup_ollama_reviewer.mjs",
     "scan:docs": "node scripts/scan_documentos.js"
   },
   "dependencies": {
+    "@onparallel/write-excel-file-data-validation": "^1.0.2",
     "@tailwindcss/vite": "^4.1.14",
     "@vitejs/plugin-react": "^5.0.4",
     "dotenv": "^17.2.3",
@@ -30,6 +33,7 @@
     "recharts": "^3.10.1",
     "shapefile": "^0.6.6",
     "vite": "^6.2.3",
+    "write-excel-file": "^4.1.10",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {

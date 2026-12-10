@@ -1,0 +1,27 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "ollama": {
+      "settings": {
+        "baseURL": "http://127.0.0.1:11434/v1",
+        "headerTimeout": 180000,
+        "chunkTimeout": 240000,
+        "timeout": 360000
+      },
+      "models": {
+        "sgdo-reviewer:16k": {
+          "name": "SGDO Reviewer 16K",
+          "limit": {
+            "context": 16384,
+            "output": 1200
+          },
+          "body": {
+            "reasoning_effort": "none",
+            "temperature": 0.1,
+            "max_tokens": 1200
+          }
+        }
+      }
+    }
+  }
+}

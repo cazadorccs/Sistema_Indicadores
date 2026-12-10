@@ -37,5 +37,8 @@ jobs:
       - name: Ejecución de Suites Automatizadas (Tests Unitarios, Criptografía, Integración)
         run: npm test
 
+      - name: Auditoría de Dependencias de Producción
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Compilación de Producción (Vite + esbuild)
         run: npm run build
