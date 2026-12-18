@@ -31,6 +31,7 @@ export type IndicatorModule =
   | 'ALERTAS_NOTIFICACIONES'
   | 'AUDITORIA_RACI'
   | 'GESTION_USUARIOS'
+  | 'DOCUMENTACION'
   | 'ESTANDARES'
   | 'LOGIN';
 

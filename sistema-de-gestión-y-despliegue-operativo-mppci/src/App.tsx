@@ -53,6 +53,7 @@ import { AlertsNotificationCenter } from './components/AlertsNotificationCenter'
 import { BoletinEjecutivoModal } from './components/BoletinEjecutivoModal';
 import { InternationalStandardsModal } from './components/InternationalStandardsModal';
 import { UserManagementPanel } from './components/UserManagementPanel';
+import { DocsViewer } from './components/DocsViewer';
 import { ScicCatalogModule } from './components/ScicCatalogModule';
 import { EnteChecklistManager } from './components/EnteChecklistManager';
 import { LoginModule } from './components/LoginModule';
@@ -493,6 +494,7 @@ export default function App() {
     { id: 'CHECKLIST_ENTES' as IndicatorModule, label: 'Checklist por Ente', icon: CheckSquare, badge: 'Dinámico' },
     { id: 'AUDITORIA_RACI' as IndicatorModule, label: 'Auditoría & RACI', icon: FileCheck2, badge: 'Inmutable' },
     { id: 'GESTION_USUARIOS' as IndicatorModule, label: 'Gestión de Usuarios', icon: Users, badge: 'Roles/RBAC' },
+    { id: 'DOCUMENTACION' as IndicatorModule, label: 'Documentación Institucional', icon: BookOpen, badge: 'Portal' },
   ];
 
   const isSpecializedActive = 
@@ -517,6 +519,11 @@ export default function App() {
 
   const effectiveUser = simulatedUser || currentUser;
   const isSuperAdmin = effectiveUser?.rolSistema === 'SUPER_ADMIN';
+  const isSupportNavItemVisible = (item: { id: IndicatorModule }) => {
+    if (!effectiveUser) return false;
+    if (item.id === 'DOCUMENTACION') return effectiveUser.rolSistema === 'SUPER_ADMIN';
+    return effectiveUser.permisosModulos.includes(item.id);
+  };
   const isMaximaAutoridad = canAccessSpecializedDashboards(effectiveUser);
   const stageAccess: Record<1 | 2 | 3, boolean> = {
     1: canAccessOperationalStage(effectiveUser, 1),
@@ -571,6 +578,9 @@ export default function App() {
 
   // Check if effective user is authorized for the active module
   const isAuthorized = !effectiveUser || (() => {
+    if (activeModule === 'DOCUMENTACION') {
+      return effectiveUser?.rolSistema === 'SUPER_ADMIN';
+    }
     if (SPECIALIZED_DASHBOARD_MODULES.includes(activeModule) && !isMaximaAutoridad) {
       return false;
     }
@@ -793,17 +803,16 @@ export default function App() {
                   ...(isMaximaAutoridad
                     ? SPECIALIZED_DASHBOARDS.filter(item => effectiveUser.permisosModulos.includes(item.id))
                     : []),
-                  ...navItems.filter(item => effectiveUser.permisosModulos.includes(item.id))
+                  ...navItems.filter(item => item.id === 'DOCUMENTACION'
+                    ? isSuperAdmin
+                    : effectiveUser.permisosModulos.includes(item.id))
                 ].length} disponibles
               </span>
             )}
           </div>
           <div className="space-y-1 mt-1">
             {navItems
-              .filter((item) => {
-                if (!effectiveUser) return true;
-                return effectiveUser.permisosModulos.includes(item.id);
-              })
+              .filter((item) => isSupportNavItemVisible(item))
               .map((item) => {
                 const isActive = activeModule === item.id;
                 const Icon = item.icon;
@@ -1397,6 +1406,8 @@ export default function App() {
                     onSimulateUserView={handleSimulateUserView}
                   />
                 )}
+
+                {activeModule === 'DOCUMENTACION' && <DocsViewer />}
               </>
             )}
           </div>

@@ -25,6 +25,7 @@ export const SYSTEM_ROLES_DATA: RoleDefinition[] = [
       'CHECKLIST_ENTES',
       'AUDITORIA_RACI',
       'GESTION_USUARIOS',
+      'DOCUMENTACION',
       'ALERTAS_NOTIFICACIONES',
       'ESTANDARES'
     ],
@@ -247,6 +248,7 @@ export const INITIAL_USERS: UserAccount[] = [
       'CHECKLIST_ENTES',
       'AUDITORIA_RACI',
       'GESTION_USUARIOS',
+      'DOCUMENTACION',
       'ALERTAS_NOTIFICACIONES',
       'ESTANDARES'
     ],
@@ -885,6 +887,7 @@ export const MODULE_LABELS_MAP: Record<IndicatorModule, { label: string; iconNam
   CHECKLIST_ENTES: { label: 'Checklist por Ente', iconName: 'CheckSquare', category: 'Configuración' },
   AUDITORIA_RACI: { label: 'Auditoría & RACI', iconName: 'FileCheck2', category: 'Control' },
   GESTION_USUARIOS: { label: 'Gestión de Usuarios', iconName: 'Users', category: 'Seguridad' },
+  DOCUMENTACION: { label: 'Documentación Institucional', iconName: 'BookOpen', category: 'Gobernanza' },
   ALERTAS_NOTIFICACIONES: { label: 'Centro de Alertas y Telegram', iconName: 'Bell', category: 'Operativo' },
   ESTANDARES: { label: 'Estándares Internacionales (UNESCO/UIT)', iconName: 'Award', category: 'Normativo' },
   LOGIN: { label: 'Iniciar Sesión / Acceso', iconName: 'LogIn', category: 'Acceso' }
