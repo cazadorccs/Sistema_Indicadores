@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   Users, 
   UserCheck, 
@@ -36,7 +36,8 @@ import {
   UserPlus,
   LogIn,
   RotateCcw,
-  Sparkles
+  Sparkles,
+  ChevronDown
 } from 'lucide-react';
 import { 
   UserAccount, 
@@ -82,6 +83,26 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
   const [assignmentsLoading, setAssignmentsLoading] = useState(false);
   const [assignmentsError, setAssignmentsError] = useState<string | null>(null);
   const [assignmentSaving, setAssignmentSaving] = useState(false);
+  const [roleMenuOpen, setRoleMenuOpen] = useState(false);
+  const roleMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!roleMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (roleMenuRef.current && !roleMenuRef.current.contains(event.target as Node)) {
+        setRoleMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setRoleMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [roleMenuOpen]);
   const [assignmentForm, setAssignmentForm] = useState<{
     userId: string;
     enteId: string;
@@ -754,32 +775,45 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
           </button>
 
           {onSwitchSessionRole && (
-            <div className="relative group">
+            <div className="relative" ref={roleMenuRef}>
               <button
+                type="button"
+                onClick={() => setRoleMenuOpen(prev => !prev)}
+                aria-haspopup="menu"
+                aria-expanded={roleMenuOpen}
                 className="flex items-center space-x-2 bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                 title="Simular vista de otro rol ministerial"
               >
                 <KeyRound className="w-4 h-4 text-amber-400" />
                 <span>Simular Rol: <span className="text-blue-300 font-mono">{currentRole.slice(0, 8)}...</span></span>
+                <ChevronDown className={`w-3.5 h-3.5 text-slate-300 transition-transform ${roleMenuOpen ? 'rotate-180' : ''}`} />
               </button>
-              <div className="absolute right-0 top-full mt-1.5 w-60 bg-white rounded-xl shadow-xl border border-slate-200 p-2 hidden group-hover:block z-30">
-                <div className="text-[10px] font-bold text-slate-400 uppercase px-2 py-1">Cambiar Perfil Activo</div>
-                {(['DIRECTOR_OPERACIONES', 'VICEMINISTRO', 'MAXIMA_AUTORIDAD', 'AUDITOR_CONTRALOR'] as RACIRole[]).map(r => (
-                  <button
-                    key={r}
-                    onClick={() => {
-                      onSwitchSessionRole(r);
-                      showToast(`Sesión cambiada a perfil: ${r}`, 'info');
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between cursor-pointer ${
-                      currentRole === r ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    <span>{r}</span>
-                    {currentRole === r && <Check className="w-3.5 h-3.5 text-blue-600" />}
-                  </button>
-                ))}
-              </div>
+              {roleMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full mt-1.5 w-60 bg-white rounded-xl shadow-xl border border-slate-200 p-2 z-30"
+                >
+                  <div className="text-[10px] font-bold text-slate-400 uppercase px-2 py-1">Cambiar Perfil Activo</div>
+                  {(['DIRECTOR_OPERACIONES', 'VICEMINISTRO', 'MAXIMA_AUTORIDAD', 'AUDITOR_CONTRALOR'] as RACIRole[]).map(r => (
+                    <button
+                      key={r}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onSwitchSessionRole(r);
+                        setRoleMenuOpen(false);
+                        showToast(`Sesión cambiada a perfil: ${r}`, 'info');
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between cursor-pointer ${
+                        currentRole === r ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span>{r}</span>
+                      {currentRole === r && <Check className="w-3.5 h-3.5 text-blue-600" />}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
