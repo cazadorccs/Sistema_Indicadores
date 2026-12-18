@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "3901ce0c-08fa-4005-8fdd-36791337591b",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "D:\\Documents\\Mippci\\VSCC\\Sistema_Indicadores\\sistema-de-gestión-y-despliegue-operativo-mppci\\docs\\diagrams\\flujo-principal.json",
+  "output": "D:\\Documents\\Mippci\\VSCC\\Sistema_Indicadores\\sistema-de-gestión-y-despliegue-operativo-mppci\\docs\\diagrams\\flujo-principal.html",
+  "specification": {
+    "sha256": "555bf33458b9172856e8bc2b8f592b7bdc327ee3a181e62dbc3b21ae1924e058",
+    "bytes": 3845
+  },
+  "artifact": {
+    "sha256": "a463d3135cc6a31c92b10302e23ee0452633950721a4b2f669ec2f9b729a888e",
+    "bytes": 943872
+  }
+}

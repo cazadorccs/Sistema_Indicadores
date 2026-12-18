@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Modelo Conceptual de Datos Â· SGDO-VSCC",
+    "subtitle": "Entidades de negocio y relaciones principales; columnas completas en 04_DICCIONARIO_DE_DATOS.md.",
+    "locale": "es",
+    "output": "docs/diagrams/modelo-conceptual-erd.html",
+    "quality_profile": "standard"
+  },
+  "layout": {
+    "mode": "grid",
+    "gapX": 64,
+    "gapY": 44
+  },
+  "entities": [
+    {
+      "id": "usuario",
+      "label": "Usuario institucional",
+      "row": 0,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "identidad",
+          "type": "String"
+        },
+        {
+          "name": "rolSistema",
+          "type": "Enum"
+        },
+        {
+          "name": "estadoEnrolamiento",
+          "type": "Enum"
+        }
+      ]
+    },
+    {
+      "id": "ente",
+      "label": "Ente adscrito",
+      "row": 0,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "siglas",
+          "type": "String"
+        },
+        {
+          "name": "ejePrincipal",
+          "type": "Eje 1-4"
+        }
+      ]
+    },
+    {
+      "id": "asignacion",
+      "label": "AsignaciÃ³n RACI",
+      "row": 0,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "rolEnte",
+          "type": "R/A/C/I"
+        },
+        {
+          "name": "activo",
+          "type": "Boolean"
+        }
+      ]
+    },
+    {
+      "id": "captura",
+      "label": "Captura del ente",
+      "row": 1,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "periodo",
+          "type": "Diaria/Semanal/Mensual"
+        },
+        {
+          "name": "estado",
+          "type": "Workflow"
+        },
+        {
+          "name": "hash",
+          "type": "SHA-256"
+        }
+      ]
+    },
+    {
+      "id": "indicador",
+      "label": "Valor de indicador",
+      "row": 1,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "codigo",
+          "type": "SCIC"
+        },
+        {
+          "name": "valor",
+          "type": "Decimal"
+        }
+      ]
+    },
+    {
+      "id": "consolidado",
+      "label": "Consolidado mensual",
+      "row": 1,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "periodo",
+          "type": "AAAA-MM"
+        },
+        {
+          "name": "estado",
+          "type": "GENERADO/APROBADO"
+        }
+      ]
+    },
+    {
+      "id": "sello",
+      "label": "Sello criptogrÃ¡fico",
+      "row": 2,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "hash",
+          "type": "SHA-256"
+        },
+        {
+          "name": "merkleRoot",
+          "type": "RFC 6962"
+        }
+      ]
+    },
+    {
+      "id": "auditoria",
+      "label": "Evento de auditorÃ­a",
+      "row": 2,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "secuencia",
+          "type": "Integer"
+        },
+        {
+          "name": "hash",
+          "type": "Cadena"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "r1",
+      "from": "usuario",
+      "to": "asignacion",
+      "label": "posee",
+      "fromCardinality": "one",
+      "toCardinality": "many"
+    },
+    {
+      "id": "r2",
+      "from": "asignacion",
+      "to": "captura",
+      "label": "autoriza",
+      "fromCardinality": "many",
+      "toCardinality": "many"
+    },
+    {
+      "id": "r3",
+      "from": "captura",
+      "to": "indicador",
+      "label": "desglosa",
+      "fromCardinality": "one",
+      "toCardinality": "many"
+    },
+    {
+      "id": "r4",
+      "from": "captura",
+      "to": "consolidado",
+      "label": "fuente aprobada",
+      "fromCardinality": "many",
+      "toCardinality": "many"
+    },
+    {
+      "id": "r5",
+      "from": "sello",
+      "to": "auditoria",
+      "label": "refrendo",
+      "fromCardinality": "one",
+      "toCardinality": "many"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Lectura",
+      "items": [
+        "Modelo conceptual sin detalle de tipos fÃ­sicos",
+        "El detalle relacional estÃ¡ en 03 y 04 del corpus"
+      ]
+    }
+  ]
+}

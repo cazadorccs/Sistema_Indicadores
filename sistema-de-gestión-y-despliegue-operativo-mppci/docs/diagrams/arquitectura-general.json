@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Arquitectura General del SGDO-VSCC",
+    "subtitle": "Capas: usuario, SPA PWA, API Express, seguridad, servicios de dominio y SQLite local.",
+    "locale": "es",
+    "output": "docs/diagrams/arquitectura-general.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "Usuario institucional",
+      "sublabel": "Operador, coordinador, autoridad, ministro, admin"
+    },
+    {
+      "id": "spa",
+      "type": "frontend",
+      "label": "SPA React 19 + Vite",
+      "sublabel": "Captura, tableros, RACI, visor documental"
+    },
+    {
+      "id": "pwa",
+      "type": "frontend",
+      "label": "PWA / Service Worker",
+      "sublabel": "Shell offline + borradores IndexedDB"
+    },
+    {
+      "id": "sec",
+      "type": "security",
+      "label": "Auth, RBAC/RACI y CSRF",
+      "sublabel": "Sesiones revocables, cookie HttpOnly, HMAC"
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Express API /api/v1",
+      "sublabel": "Rutas + validaciÃ³n + autorizaciÃ³n"
+    },
+    {
+      "id": "svc",
+      "type": "backend",
+      "label": "Servicios de dominio",
+      "sublabel": "Captura, calendario, consolidado, sellos, auditorÃ­a"
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "SQLite WAL soberano",
+      "sublabel": "backend/data/sgdo_soberano.db con triggers"
+    },
+    {
+      "id": "files",
+      "type": "database",
+      "label": "Activos y respaldos locales",
+      "sublabel": "Plantillas, geodatos y copias cifradas fuera de Git"
+    }
+  ],
+  "connections": [
+    {
+      "from": "user",
+      "to": "spa",
+      "label": "HTTPS/HTTP",
+      "variant": "emphasis"
+    },
+    {
+      "from": "spa",
+      "to": "pwa",
+      "label": "shell offline",
+      "variant": "dashed"
+    },
+    {
+      "from": "spa",
+      "to": "api",
+      "label": "fetch + cookie/CSRF",
+      "variant": "emphasis"
+    },
+    {
+      "from": "api",
+      "to": "sec",
+      "label": "middleware",
+      "variant": "security"
+    },
+    {
+      "from": "api",
+      "to": "svc",
+      "label": "lÃ³gica de dominio"
+    },
+    {
+      "from": "svc",
+      "to": "db",
+      "label": "SQLite WAL"
+    },
+    {
+      "from": "pwa",
+      "to": "api",
+      "label": "sync borradores",
+      "variant": "dashed"
+    },
+    {
+      "from": "db",
+      "to": "files",
+      "label": "respaldo local",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Alcance",
+      "items": [
+        "EjecuciÃ³n local mononodo sin telemetrÃ­a en la nube",
+        "SPA y API comparten origen y cookie de sesiÃ³n"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Seguridad",
+      "items": [
+        "AutenticaciÃ³n y RBAC/RACI se validan en servidor",
+        "Sesiones persistidas con revocaciÃ³n; CSRF en mutaciones por cookie"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Datos",
+      "items": [
+        "SQLite WAL con triggers de inmutabilidad",
+        "Respaldos y secretos locales fuera de Git"
+      ]
+    }
+  ]
+}

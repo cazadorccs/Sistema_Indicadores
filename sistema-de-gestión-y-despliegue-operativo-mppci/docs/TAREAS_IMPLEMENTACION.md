@@ -244,3 +244,6 @@ pie title Avance del Roadmap
 - [x] **T-15.7:** Formulario `EnteCaptureModule.tsx`: pestañas Diaria (hoy), Semanal (viernes), bloque mensual directo el último viernes y vista Mensual consolidada de solo lectura con advertencias, métodos y fórmulas.
 - [x] **T-15.8:** Pruebas `tests/unit/period-calendar.test.ts` y `tests/security/periodic-capture-monthly.test.ts`; reloj de prueba fijado en `tests/security/ente-raci-workflow.test.ts`.
 - [x] **T-15.9:** Documentación en `docs/adr/ADR-0013-periodicidad-diaria-semanal-y-consolidado-mensual.md`, `docs/SEGURIDAD_ACCESOS.md` §10 y `docs/04_DICCIONARIO_DE_DATOS.md`.
+- [x] **T-15.10:** Portal documental servido en `/docs` con acceso exclusivo `SUPER_ADMIN` y botón **Documentación Institucional** en el menú lateral debajo de Gestión de Usuarios; prueba `tests/security/docs-access.test.ts`.
+- [x] **T-15.11:** Visor documental integrado en la SPA (`docs.routes.ts` + `DocsViewer.tsx`): `GET /api/v1/docs/list` y `GET /api/v1/docs/file` solo `SUPER_ADMIN`, render Markdown seguro, navegación entre documentos y bloqueo de path traversal.
+- [x] **T-15.12:** Vista inicial del visor documental con la portada nativa de `docs/index.html` (Constitución, Mapa y Estado), apertura de documentos en la disposición actual del visor y botón **Volver** al portal.

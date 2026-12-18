@@ -1,0 +1,174 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Flujo Operativo Principal Â· Captura, RevisiÃ³n RACI y Carga Definitiva",
+    "subtitle": "Recorrido por roles desde la captura periÃ³dica hasta el cierre semanal, consolidado mensual y refrendo.",
+    "locale": "es",
+    "output": "docs/diagrams/flujo-principal.html",
+    "quality_profile": "showcase"
+  },
+  "lanes": [
+    {
+      "id": "operador",
+      "label": "Operador del ente (R)"
+    },
+    {
+      "id": "coordinador",
+      "label": "Coordinador del ente (C/A)"
+    },
+    {
+      "id": "sistema",
+      "label": "Sistema / Persistencia"
+    }
+  ],
+  "phases": [
+    {
+      "id": "captura",
+      "label": "Captura periÃ³dica",
+      "fromCol": 0,
+      "toCol": 2
+    },
+    {
+      "id": "revision",
+      "label": "RevisiÃ³n RACI",
+      "fromCol": 3,
+      "toCol": 4,
+      "variant": "emphasis"
+    },
+    {
+      "id": "cierre",
+      "label": "Cierre y consolidaciÃ³n",
+      "fromCol": 5,
+      "toCol": 5,
+      "variant": "dashed"
+    }
+  ],
+  "mainPath": [
+    "calendario",
+    "guardar",
+    "enviar",
+    "revisar",
+    "aprobar",
+    "cerrar"
+  ],
+  "nodes": [
+    {
+      "id": "calendario",
+      "lane": "operador",
+      "col": 0,
+      "type": "frontend",
+      "label": "Calendario institucional",
+      "sublabel": "Diaria / viernes / Ãºltimo viernes"
+    },
+    {
+      "id": "guardar",
+      "lane": "operador",
+      "col": 1,
+      "type": "frontend",
+      "label": "Guardar borrador",
+      "sublabel": "BORRADOR o CORREGIDO"
+    },
+    {
+      "id": "enviar",
+      "lane": "operador",
+      "col": 2,
+      "type": "frontend",
+      "label": "Enviar a revisiÃ³n",
+      "sublabel": "EN_REVISION, bloqueo de ediciÃ³n"
+    },
+    {
+      "id": "revisar",
+      "lane": "coordinador",
+      "col": 3,
+      "type": "security",
+      "label": "Revisar captura",
+      "sublabel": "Coordinador distinto del autor"
+    },
+    {
+      "id": "observar",
+      "lane": "coordinador",
+      "col": 2,
+      "type": "security",
+      "label": "Observar y devolver",
+      "sublabel": "Exige comentario; estado OBSERVADO"
+    },
+    {
+      "id": "aprobar",
+      "lane": "coordinador",
+      "col": 4,
+      "type": "backend",
+      "label": "Aprobar carga definitiva",
+      "sublabel": "APROBADO inmutable"
+    },
+    {
+      "id": "cerrar",
+      "lane": "sistema",
+      "col": 5,
+      "type": "database",
+      "label": "Cierre y consolidado",
+      "sublabel": "Corte, consolidado mensual, sello"
+    }
+  ],
+  "edges": [
+    {
+      "from": "calendario",
+      "to": "guardar",
+      "label": "ventana abierta"
+    },
+    {
+      "from": "guardar",
+      "to": "enviar",
+      "label": "borrador listo",
+      "variant": "emphasis"
+    },
+    {
+      "from": "enviar",
+      "to": "revisar",
+      "label": "EN_REVISION",
+      "variant": "emphasis"
+    },
+    {
+      "from": "revisar",
+      "to": "observar",
+      "label": "OBSERVAR",
+      "variant": "security"
+    },
+    {
+      "from": "observar",
+      "to": "guardar",
+      "label": "corregir",
+      "variant": "dashed"
+    },
+    {
+      "from": "revisar",
+      "to": "aprobar",
+      "label": "APROBAR",
+      "variant": "emphasis"
+    },
+    {
+      "from": "aprobar",
+      "to": "cerrar",
+      "label": "carga definitiva",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "SeparaciÃ³n de funciones",
+      "items": [
+        "El autor que captura o envÃ­a no puede aprobar su propia captura",
+        "Observar exige comentario y devuelve al operador"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Carga definitiva",
+      "items": [
+        "APROBADO es inmutable por triggers SQLite",
+        "El cierre del corte exige todas las capturas aprobadas"
+      ]
+    }
+  ]
+}

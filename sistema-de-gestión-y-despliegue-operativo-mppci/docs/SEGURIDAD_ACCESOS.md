@@ -216,6 +216,7 @@ diferentes.
 - **Trazabilidad:** cada indicador del consolidado expone método de agregación
   (`PROMEDIO`, `SUMA`, `ULTIMO_VALOR`, `DIRECTO`, etc.), fórmula oficial y
   muestras con hash de la captura fuente.
+- El montaje `/docs` del portal documental exige `authenticateToken` + rol exacto `SUPER_ADMIN`; cualquier otro usuario recibe `403` y un anónimo `401`.
 - Límite explícito: no existe firma PKI del consolidado; la inmutabilidad es de
   aplicación y triggers SQLite. Ver
   `docs/adr/ADR-0013-periodicidad-diaria-semanal-y-consolidado-mensual.md`.

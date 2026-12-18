@@ -1,0 +1,559 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Modelo FÃ­sico de Datos Â· Esquema SQLite SGDO-VSCC",
+    "subtitle": "Tablas, PK/FK y columnas clave; detalle completo en 04_DICCIONARIO_DE_DATOS.md y backend/db/database.ts.",
+    "locale": "es",
+    "output": "docs/diagrams/modelo-datos-erd.html",
+    "quality_profile": "standard"
+  },
+  "layout": {
+    "mode": "grid",
+    "gapX": 52,
+    "gapY": 36
+  },
+  "entities": [
+    {
+      "id": "usuarios",
+      "label": "usuarios_institucionales",
+      "row": 0,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "key": "pk"
+        },
+        {
+          "name": "cedula",
+          "type": "TEXT",
+          "key": "uk"
+        },
+        {
+          "name": "rol_sistema",
+          "type": "TEXT"
+        },
+        {
+          "name": "estatus_enrolamiento",
+          "type": "TEXT"
+        },
+        {
+          "name": "ente_adscrito",
+          "type": "TEXT"
+        }
+      ]
+    },
+    {
+      "id": "asig",
+      "label": "usuario_asignaciones_ente",
+      "row": 0,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "key": "pk"
+        },
+        {
+          "name": "usuario_id",
+          "type": "TEXT",
+          "key": "fk",
+          "references": "usuarios.id"
+        },
+        {
+          "name": "ente_id",
+          "type": "TEXT"
+        },
+        {
+          "name": "rol_ente",
+          "type": "TEXT"
+        },
+        {
+          "name": "activo",
+          "type": "INTEGER"
+        }
+      ]
+    },
+    {
+      "id": "sessions",
+      "label": "sessions",
+      "row": 0,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "key": "pk"
+        },
+        {
+          "name": "user_id",
+          "type": "TEXT"
+        },
+        {
+          "name": "scope",
+          "type": "TEXT"
+        },
+        {
+          "name": "expires_at",
+          "type": "TEXT"
+        },
+        {
+          "name": "revoked_at",
+          "type": "TEXT"
+        }
+      ]
+    },
+    {
+      "id": "solicitudes",
+      "label": "solicitudes_registro",
+      "row": 0,
+      "col": 3,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "key": "pk"
+        },
+        {
+          "name": "ente_adscrito",
+          "type": "TEXT"
+        },
+        {
+          "name": "cedula",
+          "type": "TEXT"
+        },
+        {
+          "name": "estado",
+          "type": "TEXT"
+        }
+      ]
+    },
+    {
+      "id": "cortes",
+      "label": "cortes_semanales",
+      "row": 1,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "key": "pk"
+        },
+        {
+          "name": "semana",
+          "type": "INTEGER"
+        },
+        {
+          "name": "ano",
+          "type": "INTEGER"
+        },
+        {
+          "name": "estado",
+          "type": "TEXT"
+        }
+      ]
+    },
+    {
+      "id": "capturas",
+      "label": "registros_captura",
+      "row": 1,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "key": "pk"
+        },
+        {
+          "name": "corte_id",
+          "type": "INTEGER",
+          "key": "fk",
+          "references": "cortes.id"
+        },
+        {
+          "name": "ente_id",
+          "type": "TEXT"
+        },
+        {
+          "name": "estado",
+          "type": "TEXT"
+        },
+        {
+          "name": "version",
+          "type": "INTEGER"
+        }
+      ]
+    },
+    {
+      "id": "valores",
+      "label": "valores_indicador",
+      "row": 1,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "key": "pk"
+        },
+        {
+          "name": "captura_id",
+          "type": "TEXT",
+          "key": "fk",
+          "references": "capturas.id"
+        },
+        {
+          "name": "codigo_indicador",
+          "type": "TEXT"
+        },
+        {
+          "name": "valor_calculado",
+          "type": "REAL"
+        }
+      ]
+    },
+    {
+      "id": "periodos",
+      "label": "periodos_captura",
+      "row": 1,
+      "col": 3,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "key": "pk"
+        },
+        {
+          "name": "tipo",
+          "type": "TEXT"
+        },
+        {
+          "name": "fecha_referencia",
+          "type": "TEXT"
+        },
+        {
+          "name": "fecha_limite",
+          "type": "TEXT"
+        }
+      ]
+    },
+    {
+      "id": "cper",
+      "label": "registros_captura_periodica",
+      "row": 2,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "key": "pk"
+        },
+        {
+          "name": "tipo_periodo",
+          "type": "TEXT"
+        },
+        {
+          "name": "ente_id",
+          "type": "TEXT"
+        },
+        {
+          "name": "estado",
+          "type": "TEXT"
+        }
+      ]
+    },
+    {
+      "id": "vper",
+      "label": "valores_indicador_periodica",
+      "row": 2,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "key": "pk"
+        },
+        {
+          "name": "captura_id",
+          "type": "TEXT",
+          "key": "fk",
+          "references": "cper.id"
+        },
+        {
+          "name": "codigo_indicador",
+          "type": "TEXT"
+        },
+        {
+          "name": "valor_calculado",
+          "type": "REAL"
+        }
+      ]
+    },
+    {
+      "id": "cons",
+      "label": "consolidados_mensuales",
+      "row": 2,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "key": "pk"
+        },
+        {
+          "name": "ente_id",
+          "type": "TEXT"
+        },
+        {
+          "name": "ano",
+          "type": "INTEGER"
+        },
+        {
+          "name": "mes",
+          "type": "INTEGER"
+        },
+        {
+          "name": "estado",
+          "type": "TEXT"
+        },
+        {
+          "name": "hash_sha256",
+          "type": "TEXT"
+        }
+      ]
+    },
+    {
+      "id": "fuentes",
+      "label": "consolidado_fuentes",
+      "row": 2,
+      "col": 3,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "key": "pk"
+        },
+        {
+          "name": "consolidado_id",
+          "type": "TEXT",
+          "key": "fk",
+          "references": "cons.id"
+        },
+        {
+          "name": "captura_id",
+          "type": "TEXT"
+        },
+        {
+          "name": "tipo_fuente",
+          "type": "TEXT"
+        }
+      ]
+    },
+    {
+      "id": "sellos",
+      "label": "sellos_criptograficos",
+      "row": 3,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "selloId",
+          "type": "TEXT",
+          "key": "pk"
+        },
+        {
+          "name": "hashCompletoSha256",
+          "type": "TEXT"
+        },
+        {
+          "name": "sequence",
+          "type": "INTEGER"
+        },
+        {
+          "name": "previous_seal_hash",
+          "type": "TEXT"
+        },
+        {
+          "name": "corte_id",
+          "type": "INTEGER",
+          "key": "fk",
+          "references": "cortes.id"
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "label": "audit_events",
+      "row": 3,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "key": "pk"
+        },
+        {
+          "name": "sequence",
+          "type": "INTEGER"
+        },
+        {
+          "name": "event_type",
+          "type": "TEXT"
+        },
+        {
+          "name": "event_hash",
+          "type": "TEXT"
+        }
+      ]
+    },
+    {
+      "id": "hist",
+      "label": "captura_historial_estados",
+      "row": 3,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "key": "pk"
+        },
+        {
+          "name": "captura_id",
+          "type": "TEXT"
+        },
+        {
+          "name": "estado_nuevo",
+          "type": "TEXT"
+        },
+        {
+          "name": "actor_id",
+          "type": "TEXT"
+        }
+      ]
+    },
+    {
+      "id": "inc",
+      "label": "impact_incidents",
+      "row": 3,
+      "col": 3,
+      "attributes": [
+        {
+          "name": "id",
+          "type": "TEXT",
+          "key": "pk"
+        },
+        {
+          "name": "triggerCode",
+          "type": "TEXT"
+        },
+        {
+          "name": "severidad",
+          "type": "TEXT"
+        },
+        {
+          "name": "estado",
+          "type": "TEXT"
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "label": "system_state / kpi_definitions",
+      "row": 4,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "key_codigo",
+          "type": "TEXT",
+          "key": "pk"
+        },
+        {
+          "name": "value_formula",
+          "type": "TEXT"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "r1",
+      "from": "asig",
+      "to": "usuarios",
+      "label": "usuario_id",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "r2",
+      "from": "sessions",
+      "to": "usuarios",
+      "label": "user_id",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "r3",
+      "from": "capturas",
+      "to": "cortes",
+      "label": "corte_id",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "r4",
+      "from": "valores",
+      "to": "capturas",
+      "label": "captura_id",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "r5",
+      "from": "cper",
+      "to": "periodos",
+      "label": "periodo_id",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "r6",
+      "from": "vper",
+      "to": "cper",
+      "label": "captura_id",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "r7",
+      "from": "fuentes",
+      "to": "cons",
+      "label": "consolidado_id",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "r8",
+      "from": "sellos",
+      "to": "cortes",
+      "label": "corte_id",
+      "fromCardinality": "one",
+      "toCardinality": "one"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "Integridad",
+      "items": [
+        "Triggers impiden cambios en sellos, auditorÃ­a, historial y capturas/consolidados aprobados",
+        "SQLite WAL con foreign_keys activo"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Alcance",
+      "items": [
+        "Resumen fÃ­sico de columnas clave; el detalle completo estÃ¡ en el diccionario canÃ³nico"
+      ]
+    }
+  ]
+}

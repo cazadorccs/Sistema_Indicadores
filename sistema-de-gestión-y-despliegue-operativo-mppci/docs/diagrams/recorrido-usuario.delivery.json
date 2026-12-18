@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "82b8ee37-e3ef-4093-82c2-87ccb15d3369",
+  "status": "current",
+  "command": "deliver",
+  "type": "sequence",
+  "input": "D:\\Documents\\Mippci\\VSCC\\Sistema_Indicadores\\sistema-de-gestión-y-despliegue-operativo-mppci\\docs\\diagrams\\recorrido-usuario.json",
+  "output": "D:\\Documents\\Mippci\\VSCC\\Sistema_Indicadores\\sistema-de-gestión-y-despliegue-operativo-mppci\\docs\\diagrams\\recorrido-usuario.html",
+  "specification": {
+    "sha256": "e62604d65bc27770b5d726e8346ab0db8ac3fb52e0d3361d87a1d8b8a5d79a19",
+    "bytes": 3540
+  },
+  "artifact": {
+    "sha256": "e9e646b29bbab870e1b81aecb5b93eaa47bc6f3e18682f79562fc2e69fdd0cd5",
+    "bytes": 938379
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "DistribuciÃ³n Web y Estrategia Offline / PWA",
+    "subtitle": "Sin sincronizaciÃ³n multinodo ni TWA nativa: SPA + Service Worker + IndexedDB contra una API SQLite local.",
+    "locale": "es",
+    "output": "docs/diagrams/distribucion-offline-pwa.html",
+    "quality_profile": "standard"
+  },
+  "stages": [
+    {
+      "label": "Cliente"
+    },
+    {
+      "label": "Red local"
+    },
+    {
+      "label": "Persistencia"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "browser",
+      "type": "frontend",
+      "label": "Navegador SPA",
+      "sublabel": "React + Vite",
+      "stage": 0,
+      "row": 1
+    },
+    {
+      "id": "sw",
+      "type": "frontend",
+      "label": "Service Worker",
+      "sublabel": "shell; sin /api ni /docs",
+      "stage": 0,
+      "row": 0
+    },
+    {
+      "id": "idb",
+      "type": "database",
+      "label": "IndexedDB",
+      "sublabel": "borradores pendientes",
+      "stage": 0,
+      "row": 2
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API Express /api/v1",
+      "sublabel": "captura y consolidado",
+      "stage": 1,
+      "row": 1
+    },
+    {
+      "id": "sqlite",
+      "type": "database",
+      "label": "SQLite WAL local",
+      "sublabel": "fuente de verdad",
+      "stage": 2,
+      "row": 1
+    },
+    {
+      "id": "assets",
+      "type": "database",
+      "label": "Activos locales",
+      "sublabel": "plantillas y respaldos",
+      "stage": 2,
+      "row": 2
+    }
+  ],
+  "flows": [
+    {
+      "from": "browser",
+      "to": "sw",
+      "label": "registra shell",
+      "variant": "dashed"
+    },
+    {
+      "from": "browser",
+      "to": "idb",
+      "label": "borrador offline",
+      "variant": "dashed",
+      "labelDy": 25
+    },
+    {
+      "from": "browser",
+      "to": "api",
+      "label": "fetch online",
+      "variant": "emphasis"
+    },
+    {
+      "from": "idb",
+      "to": "api",
+      "label": "sync online",
+      "variant": "dashed",
+      "labelDy": 50
+    },
+    {
+      "from": "api",
+      "to": "sqlite",
+      "label": "transacciones",
+      "variant": "emphasis"
+    },
+    {
+      "from": "sqlite",
+      "to": "assets",
+      "label": "datos y archivos",
+      "variant": "default",
+      "labelDy": 25
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Offline real",
+      "items": [
+        "El Service Worker no cachea APIs autenticadas ni /docs",
+        "Borradores en IndexedDB se sincronizan contra /api/v1/captura/guardar"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "No aplica",
+      "items": [
+        "Sin sincronizaciÃ³n multinodo",
+        "Sin distribuciÃ³n TWA/nativa"
+      ]
+    }
+  ]
+}

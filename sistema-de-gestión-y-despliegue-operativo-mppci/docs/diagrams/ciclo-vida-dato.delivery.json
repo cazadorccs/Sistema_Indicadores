@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "f6ae613c-4e7f-4795-9ee2-434ef21062ad",
+  "status": "current",
+  "command": "deliver",
+  "type": "lifecycle",
+  "input": "D:\\Documents\\Mippci\\VSCC\\Sistema_Indicadores\\sistema-de-gestión-y-despliegue-operativo-mppci\\docs\\diagrams\\ciclo-vida-dato.json",
+  "output": "D:\\Documents\\Mippci\\VSCC\\Sistema_Indicadores\\sistema-de-gestión-y-despliegue-operativo-mppci\\docs\\diagrams\\ciclo-vida-dato.html",
+  "specification": {
+    "sha256": "ab17abd7b228ca2fdf6be26f54010b3f038cd077b160f0f2ce4ad4380e1bc9bd",
+    "bytes": 3062
+  },
+  "artifact": {
+    "sha256": "82cc6536093c2a8ee7af9b563b39743952e4cbeec3c88c9e3e93353441ed4399",
+    "bytes": 941497
+  }
+}

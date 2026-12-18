@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "C4 Nivel 2 Â· Contenedores del SGDO-VSCC",
+    "subtitle": "Contenedores y componentes principales verificados en backend/app.ts y src/.",
+    "locale": "es",
+    "output": "docs/diagrams/c4-contenedores.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "actor",
+      "type": "external",
+      "label": "Funcionario / Autoridad",
+      "sublabel": "Navegador web institucional"
+    },
+    {
+      "id": "spa",
+      "type": "frontend",
+      "label": "SPA React + Tailwind",
+      "sublabel": "src/App.tsx y componentes"
+    },
+    {
+      "id": "sw",
+      "type": "frontend",
+      "label": "Service Worker + IndexedDB",
+      "sublabel": "Shell PWA y borradores offline"
+    },
+    {
+      "id": "guards",
+      "type": "security",
+      "label": "Middlewares",
+      "sublabel": "Auth, CSRF, RBAC, rate limit"
+    },
+    {
+      "id": "express",
+      "type": "backend",
+      "label": "API Express",
+      "sublabel": "backend/app.ts + routes/*.ts"
+    },
+    {
+      "id": "services",
+      "type": "backend",
+      "label": "Servicios",
+      "sublabel": "RACI ente, calendario, consolidado, sellos, auditorÃ­a"
+    },
+    {
+      "id": "sqlite",
+      "type": "database",
+      "label": "SQLite WAL",
+      "sublabel": "database.ts + sqliteStore.ts"
+    },
+    {
+      "id": "local",
+      "type": "database",
+      "label": "Almacenamiento local",
+      "sublabel": "Plantillas, geodatos, PDF y respaldos"
+    }
+  ],
+  "connections": [
+    {
+      "from": "actor",
+      "to": "spa",
+      "label": "navegaciÃ³n web",
+      "variant": "emphasis"
+    },
+    {
+      "from": "spa",
+      "to": "sw",
+      "label": "registra PWA",
+      "variant": "dashed"
+    },
+    {
+      "from": "spa",
+      "to": "express",
+      "label": "/api/v1",
+      "variant": "emphasis"
+    },
+    {
+      "from": "express",
+      "to": "guards",
+      "label": "autoriza",
+      "variant": "security"
+    },
+    {
+      "from": "express",
+      "to": "services",
+      "label": "invoca"
+    },
+    {
+      "from": "services",
+      "to": "sqlite",
+      "label": "transacciones"
+    },
+    {
+      "from": "sw",
+      "to": "express",
+      "label": "sync borradores",
+      "variant": "dashed"
+    },
+    {
+      "from": "sqlite",
+      "to": "local",
+      "label": "archivos locales"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Frontera",
+      "items": [
+        "Un solo proceso Node sirve API y SPA",
+        "No hay servicios SaaS obligatorios"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Control",
+      "items": [
+        "Guardas de autenticaciÃ³n y roles por ruta",
+        "El cliente solo refleja permisos del servidor"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Persistencia",
+      "items": [
+        "SQLite WAL con foreign_keys y triggers",
+        "Activos y respaldos permanecen en el entorno local"
+      ]
+    }
+  ]
+}

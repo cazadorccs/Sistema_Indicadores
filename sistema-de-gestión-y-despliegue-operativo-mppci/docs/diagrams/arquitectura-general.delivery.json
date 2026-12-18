@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "a5d34532-08ee-45a5-8e64-ab62f35b3402",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\Documents\\Mippci\\VSCC\\Sistema_Indicadores\\sistema-de-gestión-y-despliegue-operativo-mppci\\docs\\diagrams\\arquitectura-general.json",
+  "output": "D:\\Documents\\Mippci\\VSCC\\Sistema_Indicadores\\sistema-de-gestión-y-despliegue-operativo-mppci\\docs\\diagrams\\arquitectura-general.html",
+  "specification": {
+    "sha256": "706778a0bb977da3ea3f9bb878f1cc26aa253c1643cb01451176818c867ac508",
+    "bytes": 3229
+  },
+  "artifact": {
+    "sha256": "a5b720b68d46790a97dc2bb4acd153aff9ab166f72104579522cb0b06b8d8c6c",
+    "bytes": 946714
+  }
+}

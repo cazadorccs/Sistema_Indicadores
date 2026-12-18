@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "136af078-6a58-43cf-bd82-07c0a128b61c",
+  "status": "current",
+  "command": "deliver",
+  "type": "dataflow",
+  "input": "D:\\Documents\\Mippci\\VSCC\\Sistema_Indicadores\\sistema-de-gestión-y-despliegue-operativo-mppci\\docs\\diagrams\\distribucion-offline-pwa.json",
+  "output": "D:\\Documents\\Mippci\\VSCC\\Sistema_Indicadores\\sistema-de-gestión-y-despliegue-operativo-mppci\\docs\\diagrams\\distribucion-offline-pwa.html",
+  "specification": {
+    "sha256": "a5d2133a664e779422f068e64c021e6c2794506a98c8d0e857ab639f2c287289",
+    "bytes": 2737
+  },
+  "artifact": {
+    "sha256": "870d0753cdfaaf99817981ea026e3abc145b9592fb0f1a5c513d4c0609c9ea41",
+    "bytes": 934512
+  }
+}

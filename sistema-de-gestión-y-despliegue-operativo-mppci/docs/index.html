@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Portal documental institucional del SGDO-VSCC (VSCC / MPPCI)">
+  <title>SGDO-VSCC · Portal Documental Institucional</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --primary: #0284c7;
+      --primary-ink: #ffffff;
+      --success: #059669;
+      --warning: #d97706;
+      --danger: #be123c;
+      --shadow: 0 10px 30px rgba(15, 23, 42, .08);
+      --radius: 16px;
+      --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1220;
+      --surface: #111c2e;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --border: #1e3a5f;
+      --primary: #38bdf8;
+      --primary-ink: #082f49;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --danger: #fb7185;
+      --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: var(--primary); }
+    a:focus-visible, button:focus-visible {
+      outline: 3px solid var(--primary);
+      outline-offset: 3px;
+      border-radius: 6px;
+    }
+    .skip {
+      position: absolute; left: -999px; top: 8px; z-index: 100;
+      background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 8px;
+    }
+    .skip:focus { left: 12px; }
+    header.hero {
+      background: linear-gradient(135deg, #0f172a 0%, #075985 60%, #0284c7 100%);
+      color: #fff;
+      padding: 2.5rem 1.25rem 3rem;
+    }
+    .wrap { max-width: 1160px; margin: 0 auto; }
+    .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+    .eyebrow { display: inline-block; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.28); padding: .25rem .6rem; border-radius: 999px; }
+    h1 { font-size: clamp(1.6rem, 3.2vw, 2.4rem); margin: .7rem 0 .4rem; line-height: 1.2; }
+    .hero p { max-width: 72ch; color: #e0f2fe; margin: .4rem 0 0; }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+    .pill { font-size: .75rem; padding: .3rem .65rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.1); color: #fff; }
+    .theme-btn { cursor: pointer; border: 1px solid rgba(255,255,255,.45); background: rgba(255,255,255,.12); color: #fff; padding: .55rem .85rem; border-radius: 12px; font-weight: 600; }
+    main { padding: 2rem 1.25rem 3rem; }
+    h2 { font-size: 1.25rem; margin: 2rem 0 .75rem; }
+    .lede { color: var(--muted); margin-top: -.25rem; }
+    .badges { display: flex; flex-wrap: wrap; gap: .45rem; margin: 1rem 0 1.5rem; }
+    .badge { font-size: .72rem; font-weight: 700; padding: .25rem .6rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+    .badge.arch { border-color: var(--primary); color: var(--primary); }
+    .badge.flow { border-color: var(--success); color: var(--success); }
+    .badge.sec { border-color: var(--danger); color: var(--danger); }
+    .badge.data { border-color: var(--warning); color: var(--warning); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.2rem;
+      box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: .55rem;
+    }
+    .card h3 { margin: 0; font-size: 1.02rem; }
+    .card p { margin: 0; color: var(--muted); font-size: .9rem; }
+    .card ul { margin: .2rem 0 0; padding-left: 1.15rem; font-size: .9rem; }
+    .card li { margin: .28rem 0; }
+    .card a { text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    .tag { align-self: flex-start; font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: .18rem .5rem; border-radius: 6px; }
+    .tag.arch { background: rgba(2,132,199,.12); color: var(--primary); }
+    .tag.flow { background: rgba(5,150,105,.12); color: var(--success); }
+    .tag.sec { background: rgba(190,18,60,.12); color: var(--danger); }
+    .tag.data { background: rgba(217,119,6,.14); color: var(--warning); }
+    .tag.ops { background: rgba(100,116,139,.15); color: var(--muted); }
+    .note { background: var(--surface); border-left: 4px solid var(--warning); padding: .9rem 1rem; border-radius: 10px; color: var(--muted); font-size: .88rem; margin-top: 1.5rem; }
+    footer { border-top: 1px solid var(--border); margin-top: 2.5rem; padding: 1.25rem; text-align: center; color: var(--muted); font-size: .82rem; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido principal</a>
+  <header class="hero">
+    <div class="wrap">
+      <div class="hero-top">
+        <div>
+          <span class="eyebrow">República Bolivariana de Venezuela · VSCC / MPPCI</span>
+          <h1>Sistema de Indicadores y Despliegue Operativo (SGDO - VSCC / MPPCI)</h1>
+          <p>Corpus documental institucional verificable del sistema de captura de indicadores SCIC, aprobación RACI por ente, consolidación diaria/semanal/mensual y refrendo criptográfico.</p>
+          <div class="hero-meta" aria-label="Metadatos del sistema">
+            <span class="pill">Versión 3.5.0</span>
+            <span class="pill">Node 22 · React 19 · SQLite WAL</span>
+            <span class="pill">Rama main</span>
+            <span class="pill">Actualizado 2026-12-18</span>
+          </div>
+        </div>
+        <button class="theme-btn" id="themeToggle" type="button" aria-pressed="false">Cambiar a tema oscuro</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenido" class="wrap" tabindex="-1">
+    <section aria-labelledby="acceso-rapido">
+      <h2 id="acceso-rapido">Acceso rápido</h2>
+      <p class="lede">Puerta de entrada: <a href="INDICE_DOCUMENTACION.md">Índice y gobernanza documental</a> · <a href="../README.md">README del proyecto</a> · <a href="../ARCHITECTURE.md">ARCHITECTURE.md</a>.</p>
+      <div class="badges" aria-label="Categorías documentales">
+        <span class="badge arch">Arquitectura</span>
+        <span class="badge flow">Flujo y captura</span>
+        <span class="badge sec">Seguridad</span>
+        <span class="badge data">Datos</span>
+        <span class="badge">Operación</span>
+        <span class="badge">Auditoría</span>
+      </div>
+    </section>
+
+    <section aria-labelledby="categoria-const">
+      <h2 id="categoria-const">Constitución · Qué es el sistema</h2>
+      <div class="grid">
+        <article class="card">
+          <span class="tag arch">Constitución</span>
+          <h3>Índice y gobernanza</h3>
+          <p>Organización en Constitución, Mapa, Estado e Historia; reglas de fuente de verdad y TBD.</p>
+          <ul>
+            <li><a href="INDICE_DOCUMENTACION.md">Índice de documentación</a></li>
+            <li><a href="../README.md">README del sistema</a></li>
+            <li><a href="PRD.md">PRD</a></li>
+            <li><a href="01_ESPECIFICACION_REQUISITOS_SRS.md">SRS · Requisitos</a></li>
+            <li><a href="INVENTARIO_PROMPTS_CLAVE.md">Inventario de prompts clave</a></li>
+          </ul>
+        </article>
+        <article class="card">
+          <span class="tag flow">Flujo</span>
+          <h3>Arquitectura y usuario</h3>
+          <p>Contenedores, flujo de captura RACI, calendario institucional y recorridos por rol.</p>
+          <ul>
+            <li><a href="02_ARQUITECTURA_Y_FLUJO_USUARIO.md">Arquitectura y flujo de usuario</a></li>
+            <li><a href="ARQUITECTURA_TRD.md">TRD de arquitectura</a></li>
+            <li><a href="../ARCHITECTURE.md">ARCHITECTURE.md (C4, ERD, secuencias)</a></li>
+            <li><a href="12_SEPARACION_ROLES_Y_SIMPLIFICACION_UI.md">Separación de roles y UI</a></li>
+          </ul>
+        </article>
+        <article class="card">
+          <span class="tag ops">Portal</span>
+          <h3>Guía de desarrollo</h3>
+          <p>Flujo de trabajo, Skills reales disponibles, invariantes de seguridad y puertas de calidad.</p>
+          <ul>
+            <li><a href="GUIA_DE_DESARROLLO_Y_BUENAS_PRACTICAS.md">Guía de desarrollo</a></li>
+            <li><a href="OPTIMIZACION_FLUJOS_TRABAJO.md">Reglas de trabajo</a></li>
+            <li><a href="../AGENTS.md">AGENTS.md</a></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="categoria-mapa">
+      <h2 id="categoria-mapa">Mapa · Arquitectura, datos y contratos</h2>
+      <div class="grid">
+        <article class="card">
+          <span class="tag data">Datos</span>
+          <h3>Modelo y diccionario de datos</h3>
+          <p>Esquema relacional SQLite WAL, migraciones 001–007, triggers de inmutabilidad y diccionario canónico.</p>
+          <ul>
+            <li><a href="03_ESQUEMA_BASE_DATOS_Y_MODELO.md">Esquema de base de datos y modelo</a></li>
+            <li><a href="04_DICCIONARIO_DE_DATOS.md">Diccionario de datos (canónico)</a></li>
+            <li><a href="07_DICCIONARIO_DE_DATOS.md">Alias de gobernanza 07</a></li>
+            <li><a href="diagrams/modelo-datos-erd.html">Diagrama ERD físico</a></li>
+          </ul>
+        </article>
+        <article class="card">
+          <span class="tag arch">Contrato</span>
+          <h3>API y decisiones</h3>
+          <p>OpenAPI 3.1 con endpoints reales y decisiones arquitectónicas registradas.</p>
+          <ul>
+            <li><a href="openapi.yaml">OpenAPI 3.1</a></li>
+            <li><a href="adr/README.md">Índice de ADRs (0001–0013)</a></li>
+            <li><a href="adr/template.md">Plantilla de ADR</a></li>
+            <li><a href="adr/ADR-0012-estructura-raci-multi-usuario-por-ente.md">ADR-0012 · RACI por ente</a></li>
+            <li><a href="adr/ADR-0013-periodicidad-diaria-semanal-y-consolidado-mensual.md">ADR-0013 · Periodicidad y mensual</a></li>
+          </ul>
+        </article>
+        <article class="card">
+          <span class="tag arch">Diagramas</span>
+          <h3>Diagramas interactivos</h3>
+          <p>JSON fuente y HTML autocontenido con navegación, leyenda y tema claro/oscuro.</p>
+          <ul>
+            <li><a href="diagrams/README.md">Índice de diagramas</a></li>
+            <li><a href="diagrams/arquitectura-general.html">Arquitectura general</a></li>
+            <li><a href="diagrams/c4-contenedores.html">C4 contenedores</a></li>
+            <li><a href="diagrams/flujo-principal.html">Flujo RACI principal</a></li>
+            <li><a href="diagrams/ciclo-vida-dato.html">Ciclo de vida de captura</a></li>
+            <li><a href="diagrams/recorrido-usuario.html">Recorrido de usuario</a></li>
+            <li><a href="diagrams/distribucion-offline-pwa.html">Offline / PWA</a></li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="categoria-estado">
+      <h2 id="categoria-estado">Estado · Seguridad, operación y administración</h2>
+      <div class="grid">
+        <article class="card">
+          <span class="tag sec">Seguridad</span>
+          <h3>Seguridad y permisos</h3>
+          <p>RBAC, RACI por ente, sesiones revocables, CSRF, auditoría append-only y límites explícitos.</p>
+          <ul>
+            <li><a href="SEGURIDAD_ACCESOS.md">Matriz de seguridad y accesos</a></li>
+            <li><a href="05_GUIA_SEGURIDAD_Y_PERMISOS.md">Guía de seguridad y permisos</a></li>
+            <li><a href="manuals/MANUAL_SEGURIDAD.md">Manual de seguridad</a></li>
+            <li><a href="AUDITORIA_TECNICA_SGDO_VSCC.md">Auditoría técnica histórica</a></li>
+          </ul>
+        </article>
+        <article class="card">
+          <span class="tag ops">Operación</span>
+          <h3>Operaciones y manuales</h3>
+          <p>Go-live, respaldo/restauración, despliegue/rollback y guías por perfil.</p>
+          <ul>
+            <li><a href="06_MANUAL_OPERACIONES_Y_CHECKLIST.md">Operaciones y checklist</a></li>
+            <li><a href="08_MANUAL_DEL_SISTEMA.md">Manual del sistema</a></li>
+            <li><a href="09_MANUAL_DE_ADMINISTRACION.md">Manual de administración</a></li>
+            <li><a href="10_MANUAL_DE_USUARIO.md">Manual de usuario</a></li>
+            <li><a href="manuals/MANUAL_INSTALACION.md">Instalación</a> · <a href="manuals/MANUAL_ADMINISTRADOR.md">Administrador</a> · <a href="manuals/MANUAL_OPERADOR.md">Operador</a> · <a href="manuals/MANUAL_SOPORTE.md">Soporte</a></li>
+          </ul>
+        </article>
+        <article class="card">
+          <span class="tag flow">Historia</span>
+          <h3>Bitácora y evolución</h3>
+          <p>Tareas implementadas, cambios recientes y hoja de ruta técnica.</p>
+          <ul>
+            <li><a href="TAREAS_IMPLEMENTACION.md">Tareas de implementación</a></li>
+            <li><a href="11_BITACORA_AUDITORIA_Y_PROMPTS_SDD.md">Bitácora de auditoría y prompts SDD</a></li>
+            <li><a href="13_PLAN_DE_MEJORAS_Y_HOJA_DE_RUTA_TECNICA.md">Plan de mejoras y hoja de ruta</a></li>
+            <li><a href="ACEPTACION_ENTREGA.md">Aceptación de entrega</a></li>
+          </ul>
+        </article>
+      </div>
+      <p class="note"><strong>Alcance y límites:</strong> el sistema usa SQLite local mononodo y PWA web; no implementa sincronización multinodo, TWA nativa, MFA real, Passkeys ni PKI/certificado ministerial. La recuperación automática de contraseña está deshabilitada hasta contar con canal OTP seguro. Detalle en <a href="05_GUIA_SEGURIDAD_Y_PERMISOS.md">Guía de seguridad</a> y <a href="13_PLAN_DE_MEJORAS_Y_HOJA_DE_RUTA_TECNICA.md">Hoja de ruta</a>.</p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">SGDO-VSCC · Vicepresidencia Sectorial de Comunicación y Cultura / MPPCI · Documentación institucional · Sin recursos externos obligatorios</div>
+  </footer>
+  <script>
+    (function () {
+      var btn = document.getElementById('themeToggle');
+      if (!btn) return;
+      var stored = null;
+      try { stored = localStorage.getItem('sgdo-docs-theme'); } catch (e) {}
+      if (stored === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); btn.setAttribute('aria-pressed', 'true'); btn.textContent = 'Cambiar a tema claro'; }
+      btn.addEventListener('click', function () {
+        var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        if (dark) { document.documentElement.removeAttribute('data-theme'); btn.setAttribute('aria-pressed', 'false'); btn.textContent = 'Cambiar a tema oscuro'; }
+        else { document.documentElement.setAttribute('data-theme', 'dark'); btn.setAttribute('aria-pressed', 'true'); btn.textContent = 'Cambiar a tema claro'; }
+        try { localStorage.setItem('sgdo-docs-theme', dark ? 'light' : 'dark'); } catch (e) {}
+      });
+    })();
+  </script>
+</body>
+</html>

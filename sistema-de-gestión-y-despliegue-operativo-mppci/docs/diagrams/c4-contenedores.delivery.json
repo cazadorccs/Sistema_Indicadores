@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "650a2d1d-34e7-49e0-a102-ac14d7cd1674",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "D:\\Documents\\Mippci\\VSCC\\Sistema_Indicadores\\sistema-de-gestión-y-despliegue-operativo-mppci\\docs\\diagrams\\c4-contenedores.json",
+  "output": "D:\\Documents\\Mippci\\VSCC\\Sistema_Indicadores\\sistema-de-gestión-y-despliegue-operativo-mppci\\docs\\diagrams\\c4-contenedores.html",
+  "specification": {
+    "sha256": "5cda7f2a40d04806ec2bed507f028d45ea7f460a982ff525a905b0f8e32a8783",
+    "bytes": 3047
+  },
+  "artifact": {
+    "sha256": "000eb839f3527bab5dbdf584dcc9bd4d1a722e2689103504a47ee69d6868645f",
+    "bytes": 946414
+  }
+}

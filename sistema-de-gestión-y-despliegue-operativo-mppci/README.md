@@ -42,7 +42,21 @@ Plataforma unificada para la rectoría, seguimiento de indicadores, telemetría 
 * [Optimización de Flujos de Trabajo, Skills y Ollama Local](docs/OPTIMIZACION_FLUJOS_TRABAJO.md)
 * [Auditoría Técnica Integral y Plan de Mejora](docs/AUDITORIA_TECNICA_SGDO_VSCC.md)
 * [Registro de Cambios, Gobernanza RBAC y Mejoras de Seguridad](file:///d:/Documents/Mippci/VSCC/Sistema_Indicadores/sistema-de-gestión-y-despliegue-operativo-mppci/documentos/documentación/REGISTRO_DE_CAMBIOS_Y_MEJORAS_SISTEMA_SGDO_VSCC.md)
-* [Directorio de Cuentas y Credenciales de Prueba](file:///d:/Documents/Mippci/VSCC/Sistema_Indicadores/sistema-de-gestión-y-despliegue-operativo-mppci/usuarios.md)
 * [Plan Maestro de 5 Tableros Especializados Interconectados](file:///d:/Documents/Mippci/VSCC/Sistema_Indicadores/sistema-de-gestión-y-despliegue-operativo-mppci/documentos/documentación/PLAN%20MAESTRO%20DE%20IMPLEMENTACIÓN%20-%20SISTEMA%20DE%205%20TABLEROS%20ESPECIALIZADOS%20INTERCONECTADOS.md)
 * [Manual Metodológico del SGDO](file:///d:/Documents/Mippci/VSCC/Sistema_Indicadores/sistema-de-gestión-y-despliegue-operativo-mppci/documentos/documentación/MANUAL_METODOLOGICO_SGDO_VSCC.md)
 
+
+---
+
+## Corpus Documental Institucional
+
+- [Índice y gobernanza documental](docs/INDICE_DOCUMENTACION.md)
+- [Portal HTML institucional](docs/index.html)
+- [Arquitectura y flujo de usuario](docs/02_ARQUITECTURA_Y_FLUJO_USUARIO.md)
+- [Seguridad y permisos](docs/05_GUIA_SEGURIDAD_Y_PERMISOS.md)
+- [Manuales operativos](docs/manuals/MANUAL_INSTALACION.md)
+- [Contrato OpenAPI 3.1](docs/openapi.yaml)
+- [Diagramas interactivos](docs/diagrams/README.md)
+- [Registro de ADRs](docs/adr/README.md)
+
+> El enlace histórico a `usuarios.md` fue retirado de esta sección por contener datos sensibles/PII. No versionar ni citar ese archivo en documentación.

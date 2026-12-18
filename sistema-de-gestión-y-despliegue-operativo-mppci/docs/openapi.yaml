@@ -1,0 +1,691 @@
+openapi: 3.1.0
+info:
+  title: SGDO-VSCC API
+  version: 3.5.0
+  description: |
+    Contrato HTTP real del Sistema de Indicadores y Despliegue Operativo
+    (SGDO - VSCC / MPPCI). Las respuestas usan el sobre JSON propio
+    `{ success, error?, message? }` (no RFC 7807). La idempotencia de capturas
+    se garantiza en base de datos por `idempotencyKey`/clave única por
+    ente-periodo, no mediante un header HTTP `Idempotency-Key`.
+    Las mutaciones autenticadas por cookie requieren el header `X-CSRF-Token`.
+servers:
+  - url: http://localhost:3000
+    description: Desarrollo local
+tags:
+  - name: Salud
+  - name: Autenticación
+  - name: Administración
+  - name: Captura
+  - name: Consolidados
+  - name: Cortes
+  - name: Dashboards
+  - name: Alertas
+  - name: Auditoría
+  - name: Notificaciones
+paths:
+  /api/v1/health:
+    get:
+      tags: [Salud]
+      summary: Estado del servicio
+      security: []
+      responses:
+        '200':
+          description: Servicio operativo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  timestamp: { type: string, format: date-time }
+                  system: { type: string }
+                  version: { type: string }
+                  persistencia: { type: string }
+  /api/v1/auth/login:
+    post:
+      tags: [Autenticación]
+      summary: Inicio de sesión institucional
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifier, password]
+              properties:
+                identifier: { type: string, description: Cédula, correo o ID de usuario }
+                password: { type: string, format: password }
+                boundDeviceId: { type: string }
+      responses:
+        '200':
+          description: Sesión iniciada o formalización requerida
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      user: { $ref: '#/components/schemas/PublicUser' }
+                      requiresFormalization: { type: boolean }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/auth/session:
+    get:
+      tags: [Autenticación]
+      summary: Consulta de sesión activa
+      responses:
+        '200': { $ref: '#/components/responses/SessionResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/auth/logout:
+    post:
+      tags: [Autenticación]
+      summary: Cierra y revoca la sesión
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/auth/formalize:
+    post:
+      tags: [Autenticación]
+      summary: Completa formalización con token temporal scope=formalization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId, password, boundDeviceId]
+              properties:
+                userId: { type: string }
+                password: { type: string, format: password }
+                boundDeviceId: { type: string }
+                boundDeviceNombre: { type: string }
+                fotoPerfilUrl: { type: string }
+                cedula: { type: string, example: V-00000000 }
+                telefono: { type: string, example: '+58 400 0000000' }
+                cargo: { type: string }
+                dependencia: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/SessionResponse' }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/auth/preload/entes:
+    get:
+      tags: [Autenticación]
+      summary: Cuentas precargadas agrupadas por ente (público, sin PII sensible)
+      security: []
+      responses:
+        '200':
+          description: Listado de entes y funcionarios precargados
+  /api/v1/auth/preload/verify:
+    post:
+      tags: [Autenticación]
+      summary: Verifica código de invitación y emite sesión temporal de formalización
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId, inviteCode]
+              properties:
+                userId: { type: string }
+                inviteCode: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/auth/register/entes:
+    get:
+      tags: [Autenticación]
+      summary: Catálogo público de entes habilitados para solicitud de registro
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/auth/register-request:
+    post:
+      tags: [Autenticación]
+      summary: Registra solicitud pública de cuenta (no crea acceso)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enteAdscrito, nombre, apellido, cedula, email, telefono, cargo]
+              properties:
+                enteAdscrito: { type: string }
+                nombre: { type: string }
+                apellido: { type: string }
+                cedula: { type: string, example: V-00000000 }
+                email: { type: string, format: email }
+                telefono: { type: string }
+                cargo: { type: string }
+                dependencia: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/auth/recovery/request:
+    post:
+      tags: [Autenticación]
+      summary: Recuperación deshabilitada hasta contar con canal OTP seguro
+      security: []
+      responses:
+        '503': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/auth/recovery/reset:
+    post:
+      tags: [Autenticación]
+      summary: Restablecimiento deshabilitado
+      security: []
+      responses:
+        '503': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/admin/users:
+    get:
+      tags: [Administración]
+      summary: Lista usuarios institucionales (sin hashes ni secretos)
+      responses:
+        '200':
+          description: Usuarios
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  count: { type: integer }
+                  users:
+                    type: array
+                    items: { $ref: '#/components/schemas/PublicUser' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/admin/ente-assignments:
+    get:
+      tags: [Administración]
+      summary: Lista asignaciones RACI por ente
+      parameters:
+        - in: query
+          name: enteId
+          schema: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/admin/ente-assignments/assign:
+    post:
+      tags: [Administración]
+      summary: Asigna rol RACI a un usuario en un ente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId, enteId, rolEnte]
+              properties:
+                userId: { type: string }
+                enteId: { type: string }
+                rolEnte:
+                  type: string
+                  enum: [OPERADOR_ENTE, COORDINADOR_INDICADORES_ENTE, AUTORIDAD_ENTE, AUDITOR_ENTE]
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/admin/ente-assignments/revoke:
+    post:
+      tags: [Administración]
+      summary: Revoca rol RACI de un usuario en un ente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId, enteId, rolEnte]
+              properties:
+                userId: { type: string }
+                enteId: { type: string }
+                rolEnte: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/admin/registration-requests:
+    get:
+      tags: [Administración]
+      summary: Lista solicitudes de registro
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/admin/registration-requests/approve:
+    post:
+      tags: [Administración]
+      summary: Aprueba solicitud y emite invitación de un solo uso
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId]
+              properties:
+                requestId: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/admin/registration-requests/reject:
+    post:
+      tags: [Administración]
+      summary: Rechaza solicitud de registro
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId]
+              properties:
+                requestId: { type: string }
+                motivo: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/admin/sessions:
+    get:
+      tags: [Administración]
+      summary: Lista sesiones activas
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/admin/sessions/revoke:
+    post:
+      tags: [Administración]
+      summary: Revoca una sesión o todas las de un usuario
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sessionId: { type: string }
+                userId: { type: string }
+                all: { type: boolean }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/admin/sessions/cleanup:
+    post:
+      tags: [Administración]
+      summary: Limpia sesiones expiradas
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/admin/users/set-password:
+    post:
+      tags: [Administración]
+      summary: Asigna contraseña manual y revoca sesiones del usuario
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId, newPassword]
+              properties:
+                userId: { type: string }
+                newPassword: { type: string, format: password }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/admin/users/reset-status:
+    post:
+      tags: [Administración]
+      summary: Restablece usuario a PRECARGADO y revoca sesiones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/captura/calendario:
+    get:
+      tags: [Captura]
+      summary: Calendario institucional y ventanas de captura
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/captura/resumen-semanal:
+    get:
+      tags: [Captura]
+      summary: Resumen semanal de valores diarios aprobados
+      parameters:
+        - { in: query, name: enteId, required: true, schema: { type: string } }
+        - { in: query, name: semana, required: true, schema: { type: integer } }
+        - { in: query, name: ano, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/captura/guardar:
+    post:
+      tags: [Captura]
+      summary: Guarda captura semanal, diaria o mensual directa (idempotente)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaptureSaveRequest' }
+      responses:
+        '200':
+          description: Captura creada, actualizada o duplicado idempotente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  id: { type: string }
+                  estado: { type: string }
+                  duplicado: { type: boolean }
+                  actualizado: { type: boolean }
+                  message: { type: string }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '409': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/captura/enviar:
+    post:
+      tags: [Captura]
+      summary: Envía captura a revisión RACI
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                capturaId: { type: string }
+                semana: { type: integer }
+                ano: { type: integer }
+                enteId: { type: string }
+                tipoPeriodo: { type: string, enum: [DIARIA, SEMANAL, MENSUAL_DIRECTA] }
+                fechaReferencia: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '409': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/captura/revisar:
+    post:
+      tags: [Captura]
+      summary: Aprueba u observa captura (coordinador RACI)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [capturaId, decision]
+              properties:
+                capturaId: { type: string }
+                decision: { type: string, enum: [APROBAR, OBSERVAR] }
+                comentario: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '409': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/captura/estado:
+    get:
+      tags: [Captura]
+      summary: Estado e historial de captura con permisos efectivos
+      parameters:
+        - { in: query, name: capturaId, schema: { type: string } }
+        - { in: query, name: enteId, schema: { type: string } }
+        - { in: query, name: semana, schema: { type: integer } }
+        - { in: query, name: ano, schema: { type: integer } }
+        - { in: query, name: tipoPeriodo, schema: { type: string } }
+        - { in: query, name: fechaReferencia, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/captura/bandeja:
+    get:
+      tags: [Captura]
+      summary: Bandeja de capturas visibles según roles RACI
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/consolidados/mensuales:
+    get:
+      tags: [Consolidados]
+      summary: Vista mensual consolidada de solo lectura
+      parameters:
+        - { in: query, name: enteId, required: true, schema: { type: string } }
+        - { in: query, name: ano, required: true, schema: { type: integer } }
+        - { in: query, name: mes, required: true, schema: { type: integer, minimum: 1, maximum: 12 } }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/consolidados/mensuales/generar:
+    post:
+      tags: [Consolidados]
+      summary: Genera instantánea del consolidado mensual con advertencias
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConsolidationPeriodRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '409': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/consolidados/mensuales/aprobar:
+    post:
+      tags: [Consolidados]
+      summary: Aprueba instantánea del consolidado (inmutable)
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConsolidationPeriodRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '409': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/cortes/cerrar:
+    post:
+      tags: [Cortes]
+      summary: Cierra corte semanal (exige capturas APROBADO y 8 KPIs)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                corteId: { type: integer }
+                semana: { type: integer }
+                ano: { type: integer }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '409': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/dashboards/sync:
+    post:
+      tags: [Dashboards]
+      summary: Sincroniza estado de tableros (reporte, torres, alertas)
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/dashboards/c-level:
+    get:
+      tags: [Dashboards]
+      summary: Tablero C-Level Ejecutivo
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/dashboards/c-level/refrendo-ministerial:
+    post:
+      tags: [Dashboards]
+      summary: Refrendo ministerial (rol exacto MINISTRO)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                corteId: { type: integer }
+                observaciones: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '409': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/dashboards/ciberdefensa:
+    get:
+      tags: [Dashboards]
+      summary: Tablero Ciberdefensa
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/dashboards/noc:
+    get:
+      tags: [Dashboards]
+      summary: Tablero NOC
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/dashboards/digital:
+    get:
+      tags: [Dashboards]
+      summary: Tablero Digital
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/dashboards/medios:
+    get:
+      tags: [Dashboards]
+      summary: Tablero de Medios
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/alerts/active-incidents:
+    get:
+      tags: [Alertas]
+      summary: Incidentes activos
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/alerts/evaluate-triggers:
+    post:
+      tags: [Alertas]
+      summary: Evalúa disparadores de alerta
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+  /api/v1/audit/events:
+    get:
+      tags: [Auditoría]
+      summary: Lista eventos de auditoría (auditor/ministro/admin)
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/audit/verify:
+    get:
+      tags: [Auditoría]
+      summary: Verifica cadena de auditoría
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+        '409': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/notifications/dispatch:
+    post:
+      tags: [Notificaciones]
+      summary: Despacha notificación interna
+      responses:
+        '200': { $ref: '#/components/responses/SuccessResponse' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: HMAC-SHA256 JWT
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sgdo_session
+  parameters:
+    CsrfHeader:
+      in: header
+      name: X-CSRF-Token
+      required: false
+      schema: { type: string }
+      description: Obligatorio para mutaciones autenticadas mediante cookie sgdo_session.
+  schemas:
+    SuccessResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        message: { type: string }
+    ErrorBody:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        error: { type: string }
+        message: { type: string }
+        code: { type: string }
+    PublicUser:
+      type: object
+      properties:
+        id: { type: string }
+        nombre: { type: string }
+        apellido: { type: string }
+        cedula: { type: string }
+        email: { type: string }
+        telefono: { type: string }
+        enteAdscrito: { type: string }
+        rolSistema: { type: string }
+        raciRole: { type: string }
+        nivelAcceso: { type: string }
+        permisosModulos:
+          type: array
+          items: { type: string }
+        estado: { type: string }
+        estatusEnrolamiento: { type: string }
+        asignacionesEnte:
+          type: array
+          items:
+            type: object
+            properties:
+              usuarioId: { type: string }
+              enteId: { type: string }
+              rolEnte: { type: string }
+    CaptureSaveRequest:
+      type: object
+      required: [enteId]
+      properties:
+        tipoPeriodo:
+          type: string
+          enum: [DIARIA, SEMANAL, MENSUAL_DIRECTA]
+          default: SEMANAL
+        semana: { type: integer, minimum: 1, maximum: 53 }
+        ano: { type: integer, minimum: 2026 }
+        fechaReferencia:
+          type: string
+          description: AAAA-MM-DD para DIARIA o AAAA-MM para MENSUAL_DIRECTA
+        enteId: { type: string }
+        payload: { type: object }
+        indicadores:
+          type: array
+          items:
+            type: object
+            required: [codigo, valor]
+            properties:
+              codigo: { type: string }
+              valor: { type: number }
+              variables: { type: object }
+              estatus: { type: string, enum: [OPTIMO, ALERTA, CRITICO] }
+    ConsolidationPeriodRequest:
+      type: object
+      required: [enteId, ano, mes]
+      properties:
+        enteId: { type: string }
+        ano: { type: integer, minimum: 2026 }
+        mes: { type: integer, minimum: 1, maximum: 12 }
+  responses:
+    ErrorResponse:
+      description: Error de la API en sobre JSON propio
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorBody' }
+    SessionResponse:
+      description: Sesión y usuario público
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/SuccessResponse'
+              - type: object
+                properties:
+                  user: { $ref: '#/components/schemas/PublicUser' }
+                  token: { type: string }
+                  csrfToken: { type: string }
+security:
+  - bearerAuth: []
+  - cookieAuth: []

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "15319805-be9e-4052-b4b3-c98c2b448486",
+  "status": "current",
+  "command": "deliver",
+  "type": "erd",
+  "input": "D:\\Documents\\Mippci\\VSCC\\Sistema_Indicadores\\sistema-de-gestión-y-despliegue-operativo-mppci\\docs\\diagrams\\modelo-conceptual-erd.json",
+  "output": "D:\\Documents\\Mippci\\VSCC\\Sistema_Indicadores\\sistema-de-gestión-y-despliegue-operativo-mppci\\docs\\diagrams\\modelo-conceptual-erd.html",
+  "specification": {
+    "sha256": "507f0cb1987c0706ad2ed3c00c6cb143f956eb5c3b3d0a1ad37b606da2136d9d",
+    "bytes": 4064
+  },
+  "artifact": {
+    "sha256": "a21437b066db3fb90b5a9950498bac690f9b9e5cc8bbf4418ea50d6e0424bfc1",
+    "bytes": 951820
+  }
+}

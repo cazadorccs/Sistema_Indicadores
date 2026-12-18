@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Recorrido de Usuario Â· Captura, RevisiÃ³n RACI y Consolidado",
+    "subtitle": "Secuencia extremo a extremo entre roles, SPA, API y persistencia.",
+    "locale": "es",
+    "output": "docs/diagrams/recorrido-usuario.html",
+    "quality_profile": "showcase"
+  },
+  "participants": [
+    {
+      "id": "op",
+      "type": "external",
+      "label": "Operador del ente",
+      "sublabel": "OPERADOR_ENTE"
+    },
+    {
+      "id": "ui",
+      "type": "frontend",
+      "label": "SPA / Planilla",
+      "sublabel": "EnteCaptureModule"
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API Captura",
+      "sublabel": "captura.routes.ts"
+    },
+    {
+      "id": "coord",
+      "type": "external",
+      "label": "Coordinador RACI",
+      "sublabel": "COORDINADOR_ENTE"
+    },
+    {
+      "id": "cons",
+      "type": "backend",
+      "label": "API Consolidado",
+      "sublabel": "consolidados.routes.ts"
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "SQLite + AuditorÃ­a",
+      "sublabel": "WAL + triggers"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "op",
+      "to": "ui",
+      "y": 160,
+      "label": "Selecciona Diaria / Semanal / Mensual",
+      "variant": "default"
+    },
+    {
+      "id": "m2",
+      "from": "ui",
+      "to": "api",
+      "y": 194,
+      "label": "GET /captura/calendario",
+      "variant": "default"
+    },
+    {
+      "id": "m3",
+      "from": "ui",
+      "to": "api",
+      "y": 228,
+      "label": "POST /captura/guardar",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m4",
+      "from": "api",
+      "to": "db",
+      "y": 262,
+      "label": "BORRADOR o CORREGIDO",
+      "variant": "default"
+    },
+    {
+      "id": "m5",
+      "from": "op",
+      "to": "ui",
+      "y": 300,
+      "label": "Enviar a revisiÃ³n",
+      "variant": "default"
+    },
+    {
+      "id": "m6",
+      "from": "ui",
+      "to": "api",
+      "y": 334,
+      "label": "POST /captura/enviar",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m7",
+      "from": "coord",
+      "to": "ui",
+      "y": 374,
+      "label": "Revisa y decide APROBAR u OBSERVAR",
+      "variant": "default"
+    },
+    {
+      "id": "m8",
+      "from": "ui",
+      "to": "api",
+      "y": 408,
+      "label": "POST /captura/revisar",
+      "variant": "security"
+    },
+    {
+      "id": "m9",
+      "from": "api",
+      "to": "db",
+      "y": 442,
+      "label": "APROBADO inmutable + historial",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m10",
+      "from": "coord",
+      "to": "ui",
+      "y": 480,
+      "label": "Abre vista Mensual solo lectura",
+      "variant": "default"
+    },
+    {
+      "id": "m11",
+      "from": "ui",
+      "to": "cons",
+      "y": 514,
+      "label": "GET/POST /consolidados/mensuales",
+      "variant": "default"
+    },
+    {
+      "id": "m12",
+      "from": "cons",
+      "to": "db",
+      "y": 548,
+      "label": "Fuentes aprobadas + advertencias + hash",
+      "variant": "default"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Control",
+      "items": [
+        "La sesiÃ³n viaja en cookie HttpOnly con CSRF en mutaciones",
+        "El autor no puede revisar su propia captura"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Evidencia",
+      "items": [
+        "Cada transiciÃ³n queda en historial y auditorÃ­a",
+        "El consolidado mensual se consulta sin editar valores"
+      ]
+    }
+  ]
+}

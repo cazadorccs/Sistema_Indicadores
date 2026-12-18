@@ -1,0 +1,137 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Ciclo de Vida de la Captura y del Consolidado Mensual",
+    "subtitle": "Estados reales del flujo RACI y de la instantÃ¡nea mensual inmutable.",
+    "locale": "es",
+    "output": "docs/diagrams/ciclo-vida-dato.html",
+    "quality_profile": "showcase"
+  },
+  "mainPath": [
+    "borrador",
+    "enRevision",
+    "aprobado"
+  ],
+  "states": [
+    {
+      "id": "borrador",
+      "type": "start",
+      "label": "BORRADOR",
+      "sublabel": "Editable por OPERADOR_ENTE",
+      "tag": "editable",
+      "step": "01"
+    },
+    {
+      "id": "enRevision",
+      "type": "decision",
+      "label": "EN_REVISION",
+      "sublabel": "Bloqueada para ediciÃ³n",
+      "tag": "revisiÃ³n",
+      "step": "02"
+    },
+    {
+      "id": "aprobado",
+      "type": "success",
+      "label": "APROBADO",
+      "sublabel": "Carga definitiva inmutable",
+      "tag": "final",
+      "step": "03"
+    },
+    {
+      "id": "observado",
+      "type": "waiting",
+      "label": "OBSERVADO",
+      "sublabel": "Devuelta con comentario",
+      "tag": "correcciÃ³n"
+    },
+    {
+      "id": "corregido",
+      "type": "active",
+      "label": "CORREGIDO",
+      "sublabel": "CorrecciÃ³n guardada",
+      "tag": "editable"
+    },
+    {
+      "id": "generado",
+      "type": "waiting",
+      "label": "Consolidado GENERADO",
+      "sublabel": "InstantÃ¡nea mensual con advertencias",
+      "tag": "mensual"
+    },
+    {
+      "id": "consAprobado",
+      "type": "success",
+      "label": "Consolidado APROBADO",
+      "sublabel": "Solo lectura inmutable",
+      "tag": "final"
+    }
+  ],
+  "transitions": [
+    {
+      "id": "t1",
+      "from": "borrador",
+      "to": "enRevision",
+      "label": "enviar"
+    },
+    {
+      "id": "t2",
+      "from": "enRevision",
+      "to": "observado",
+      "label": "OBSERVAR",
+      "variant": "security"
+    },
+    {
+      "id": "t3",
+      "from": "observado",
+      "to": "corregido",
+      "label": "guardar correcciÃ³n"
+    },
+    {
+      "id": "t4",
+      "from": "corregido",
+      "to": "enRevision",
+      "label": "reenviar",
+      "variant": "dashed"
+    },
+    {
+      "id": "t5",
+      "from": "enRevision",
+      "to": "aprobado",
+      "label": "APROBAR",
+      "variant": "emphasis"
+    },
+    {
+      "id": "t6",
+      "from": "borrador",
+      "to": "generado",
+      "label": "generar mensual",
+      "variant": "dashed"
+    },
+    {
+      "id": "t7",
+      "from": "generado",
+      "to": "consAprobado",
+      "label": "aprobar consolidado"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Estados de captura",
+      "items": [
+        "BORRADOR, OBSERVADO y CORREGIDO son editables",
+        "EN_REVISION bloquea datos; APROBADO es inmutable"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Consolidado mensual",
+      "items": [
+        "Solo usa fuentes aprobadas",
+        "Datos faltantes generan advertencias sin bloquear",
+        "InstantÃ¡nea aprobada no puede regenerarse"
+      ]
+    }
+  ]
+}
