@@ -1,4 +1,5 @@
 import './config/env';
+import path from 'node:path';
 import express from 'express';
 import { healthRouter } from './routes/health.routes';
 import { notificationsRouter } from './routes/notifications.routes';
@@ -6,10 +7,15 @@ import { alertsRouter } from './routes/alerts.routes';
 import { dashboardsRouter } from './routes/dashboards.routes';
 import { capturaRouter } from './routes/captura.routes';
 import { consolidadosRouter } from './routes/consolidados.routes';
+import { docsRouter } from './routes/docs.routes';
 import { authRouter } from './routes/auth.routes';
 import { auditRouter } from './routes/audit.routes';
 import { cortesRouter } from './routes/cortes.routes';
-import { authenticateToken, csrfProtection } from './middleware/authMiddleware';
+import {
+  authenticateToken,
+  csrfProtection,
+  requireExactRole
+} from './middleware/authMiddleware';
 import { SqliteStore } from './db/sqliteStore';
 import { env } from './config/env';
 
@@ -74,6 +80,39 @@ app.use((req, res, next) => {
   next();
 });
 
+// Portal documental institucional: solo accesible para SUPER_ADMIN autenticado.
+// Se monta antes de Vite/estáticos para no caer en el fallback SPA.
+const DOCS_DIR = path.join(process.cwd(), 'docs');
+const DOCS_CSP =
+  "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
+const docsHeaders = (
+  _req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) => {
+  // SAMEORIGIN permite el portal embebido en la SPA y evita el error de
+  // bloqueo de iframe incluso cuando la autenticación responde 401/403.
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Content-Security-Policy', DOCS_CSP);
+  next();
+};
+app.use(
+  '/docs',
+  docsHeaders,
+  authenticateToken,
+  requireExactRole('SUPER_ADMIN'),
+  express.static(DOCS_DIR, {
+    setHeaders: (res, filePath) => {
+      const lower = filePath.toLowerCase();
+      if (lower.endsWith('.md') || lower.endsWith('.yaml') || lower.endsWith('.yml')) {
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      }
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+      res.setHeader('Content-Security-Policy', DOCS_CSP);
+    }
+  })
+);
+
 // Compatibilidad formal /api/v1. Se monta primero para que el middleware
 // protegido de /api no intercepte rutas públicas como /api/v1/health.
 app.use('/api/v1', healthRouter);
@@ -85,6 +124,7 @@ app.use('/api/v1', authenticateToken, csrfProtection, alertsRouter);
 app.use('/api/v1', authenticateToken, csrfProtection, dashboardsRouter);
 app.use('/api/v1', authenticateToken, csrfProtection, capturaRouter);
 app.use('/api/v1', authenticateToken, csrfProtection, consolidadosRouter);
+app.use('/api/v1', authenticateToken, requireExactRole('SUPER_ADMIN'), docsRouter);
 
 // Aliases sin versión: salud, login, formalización y recuperación controlada.
 app.use('/api', healthRouter);
@@ -98,6 +138,7 @@ app.use('/api', authenticateToken, csrfProtection, alertsRouter);
 app.use('/api', authenticateToken, csrfProtection, dashboardsRouter);
 app.use('/api', authenticateToken, csrfProtection, capturaRouter);
 app.use('/api', authenticateToken, csrfProtection, consolidadosRouter);
+app.use('/api', authenticateToken, requireExactRole('SUPER_ADMIN'), docsRouter);
 
 // Inicialización de seguridad: semillas y migración controlada.
 SqliteStore.seedUsuariosIfEmpty();

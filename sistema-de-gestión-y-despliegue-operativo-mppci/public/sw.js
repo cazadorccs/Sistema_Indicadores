@@ -13,7 +13,7 @@
 // no soporta (chrome-extension:, etc.), métodos distintos de GET y recursos
 // de desarrollo.
 
-const CACHE_NAME_STATIC = 'sgdo-static-v3';
+const CACHE_NAME_STATIC = 'sgdo-static-v4';
 
 const STATIC_ASSETS = [
   '/',
@@ -29,6 +29,7 @@ const IGNORED_PATTERNS = [
   /^\/src\//,
   /^\/@fs\//,
   /^\/@vite\//,
+  /^\/docs(\/|$)/,
   /\.tsx?$/,
   /\.jsx?$/,
   /\.vue$/,
