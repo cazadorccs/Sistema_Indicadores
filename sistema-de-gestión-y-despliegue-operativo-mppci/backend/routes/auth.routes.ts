@@ -17,6 +17,7 @@ import { rateLimit } from '../middleware/rateLimit';
 import { toPublicUser } from '../utils/userDto';
 import { SessionService } from '../services/sessionService';
 import { AuditService } from '../services/auditService';
+import { EnteRoleService, ENTE_ROLES, ENTE_ROLE_CONFIG } from '../services/enteRoleService';
 import { withTransaction } from '../db/database';
 import {
   clearSessionCookies,
@@ -565,6 +566,68 @@ authRouter.get(
       count: users.length,
       users
     });
+  }
+);
+
+/**
+ * Gestión Administrativa: asignaciones RACI por ente (varias personas y roles
+ * coexistentes en un mismo ente adscrito).
+ */
+authRouter.get(
+  ['/admin/ente-assignments', '/v1/admin/ente-assignments'],
+  authenticateToken,
+  requireRoles('SUPER_ADMIN'),
+  (req, res) => {
+    const enteId = typeof req.query.enteId === 'string' && req.query.enteId
+      ? req.query.enteId
+      : undefined;
+    const assignments = EnteRoleService.listAssignments(enteId);
+    res.json({
+      success: true,
+      count: assignments.length,
+      assignments,
+      roles: ENTE_ROLES.map(role => ({ id: role, ...ENTE_ROLE_CONFIG[role] }))
+    });
+  }
+);
+
+authRouter.post(
+  ['/admin/ente-assignments/assign', '/v1/admin/ente-assignments/assign'],
+  authenticateToken,
+  csrfProtection,
+  requireRoles('SUPER_ADMIN'),
+  (req: AuthenticatedRequest, res) => {
+    const { userId, enteId, rolEnte } = req.body || {};
+    const result = EnteRoleService.assignRole({
+      userId,
+      enteId,
+      rolEnte,
+      actorId: req.user?.sub,
+      actorRole: req.user?.rolSistema,
+      sessionId: req.session?.id
+    });
+
+    return res.status(result.success ? 200 : 400).json(result);
+  }
+);
+
+authRouter.post(
+  ['/admin/ente-assignments/revoke', '/v1/admin/ente-assignments/revoke'],
+  authenticateToken,
+  csrfProtection,
+  requireRoles('SUPER_ADMIN'),
+  (req: AuthenticatedRequest, res) => {
+    const { userId, enteId, rolEnte } = req.body || {};
+    const result = EnteRoleService.revokeRole({
+      userId,
+      enteId,
+      rolEnte,
+      actorId: req.user?.sub,
+      actorRole: req.user?.rolSistema,
+      sessionId: req.session?.id
+    });
+
+    return res.status(result.success ? 200 : 400).json(result);
   }
 );
 

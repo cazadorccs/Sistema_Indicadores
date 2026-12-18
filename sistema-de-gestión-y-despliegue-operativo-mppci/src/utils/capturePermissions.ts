@@ -1,4 +1,121 @@
-import { UserAccount, IndicatorModule, EnteInfo, SystemRole } from '../types';
+import { UserAccount, IndicatorModule, EnteInfo, SystemRole, EnteRole } from '../types';
+
+export interface EnteRoleOption {
+  id: EnteRole;
+  label: string;
+  siglas: string;
+  raci: 'R' | 'A' | 'C' | 'I';
+  descripcion: string;
+  color: string;
+}
+
+export const ENTE_ROLE_OPTIONS: EnteRoleOption[] = [
+  {
+    id: 'OPERADOR_ENTE',
+    label: 'Operador de Captura del Ente',
+    siglas: 'OPERADOR_ENTE',
+    raci: 'R',
+    descripcion: 'Registra, corrige y envía los indicadores del ente a revisión.',
+    color: 'bg-blue-50 text-blue-700 border-blue-200'
+  },
+  {
+    id: 'COORDINADOR_INDICADORES_ENTE',
+    label: 'Coordinador de Indicadores del Ente',
+    siglas: 'COORDINADOR_INDICADORES_ENTE',
+    raci: 'A',
+    descripcion: 'Revisa, observa y aprueba la carga definitiva del ente.',
+    color: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+  },
+  {
+    id: 'AUTORIDAD_ENTE',
+    label: 'Máxima Autoridad del Ente',
+    siglas: 'AUTORIDAD_ENTE',
+    raci: 'I',
+    descripcion: 'Consulta resultados consolidados y decide; no edita indicadores.',
+    color: 'bg-amber-50 text-amber-700 border-amber-200'
+  },
+  {
+    id: 'AUDITOR_ENTE',
+    label: 'Auditor del Ente',
+    siglas: 'AUDITOR_ENTE',
+    raci: 'C',
+    descripcion: 'Fiscaliza trazabilidad e historial de capturas del ente.',
+    color: 'bg-purple-50 text-purple-700 border-purple-200'
+  }
+];
+
+const GLOBAL_WORKFLOW_READERS = new Set<SystemRole>([
+  'SUPER_ADMIN',
+  'MINISTRO',
+  'VICEMINISTRO',
+  'DIRECTOR_GENERAL',
+  'AUDITOR_CONTRALOR'
+]);
+
+const GLOBAL_CAPTURE_SUPPORT = new Set<SystemRole>(['SUPER_ADMIN', 'VICEMINISTRO']);
+
+function getLegacyEnteRoles(user: UserAccount, enteId: string): EnteRole[] {
+  if (user.enteAdscrito !== enteId) return [];
+  switch (user.rolSistema) {
+    case 'SALA_OPERATIVA_ENTE':
+      return ['OPERADOR_ENTE'];
+    case 'DIRECTOR_GENERAL':
+      return ['COORDINADOR_INDICADORES_ENTE'];
+    case 'ANALISTA_ESTADISTICA':
+      return ['AUDITOR_ENTE'];
+    default:
+      return [];
+  }
+}
+
+/**
+ * Roles RACI efectivos de un usuario en un ente.
+ * Si el backend envía `asignacionesEnte`, esa lista es la única fuente de verdad
+ * (una revocación no se resucita por el rol histórico de sistema).
+ */
+export function getUserEnteRoles(
+  user: UserAccount | null | undefined,
+  enteId: string | null | undefined
+): EnteRole[] {
+  if (!user || !enteId) return [];
+  if (Array.isArray(user.asignacionesEnte)) {
+    return user.asignacionesEnte
+      .filter(assignment => assignment.enteId === enteId && assignment.activo !== false)
+      .map(assignment => assignment.rolEnte);
+  }
+  return getLegacyEnteRoles(user, enteId);
+}
+
+export function canUserCaptureForEnte(
+  user: UserAccount | null | undefined,
+  enteId: string | null | undefined
+): boolean {
+  if (!user || !enteId) return false;
+  if (GLOBAL_CAPTURE_SUPPORT.has(user.rolSistema)) return true;
+  if (user.rolSistema === 'MINISTRO') return false;
+  return getUserEnteRoles(user, enteId).includes('OPERADOR_ENTE');
+}
+
+export function canUserReviewEnte(
+  user: UserAccount | null | undefined,
+  enteId: string | null | undefined
+): boolean {
+  if (!user || !enteId) return false;
+  return getUserEnteRoles(user, enteId).includes('COORDINADOR_INDICADORES_ENTE');
+}
+
+export function canUserReadEnteWorkflow(
+  user: UserAccount | null | undefined,
+  enteId: string | null | undefined
+): boolean {
+  if (!user || !enteId) return false;
+  if (GLOBAL_WORKFLOW_READERS.has(user.rolSistema)) return true;
+  return getUserEnteRoles(user, enteId).length > 0;
+}
+
+export function getEnteRoleOption(role: EnteRole): EnteRoleOption {
+  return ENTE_ROLE_OPTIONS.find(option => option.id === role) || ENTE_ROLE_OPTIONS[0];
+}
 
 export type CaptureModuleKey = 'SCIC_ENTE' | 'CONTROL' | 'EJE_1' | 'EJE_2' | 'EJE_3' | 'EJE_4';
 
@@ -248,6 +365,12 @@ export function canUserWriteToModule(
   // Usuarios con perfil de solo lectura no pueden editar
   if (user.nivelAcceso === 'LECTURA') {
     return false;
+  }
+
+  // Con asignaciones RACI explícitas, solo el OPERADOR_ENTE escribe en su ente.
+  // AUTORIDAD_ENTE y AUDITOR_ENTE son perfiles de consulta/fiscalización.
+  if (rolSistema === 'SALA_OPERATIVA_ENTE') {
+    return canUserCaptureForEnte(user, user.enteAdscrito);
   }
 
   // Para otros roles, verificar autorización normal

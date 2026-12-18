@@ -46,10 +46,13 @@ import {
   UserStatus, 
   AccessLevel, 
   IndicatorModule,
-  EnteInfo
+  EnteInfo,
+  EnteRole,
+  EnteAssignmentInfo
 } from '../types';
 import { SYSTEM_ROLES_DATA, INITIAL_USERS, MODULE_LABELS_MAP } from '../data/usersData';
 import { ENTES_MIPCCI } from '../data/mockData';
+import { ENTE_ROLE_OPTIONS, getEnteRoleOption } from '../utils/capturePermissions';
 
 interface UserManagementPanelProps {
   currentRole: RACIRole;
@@ -72,8 +75,22 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
   const [users, setUsers] = useState<UserAccount[]>(INITIAL_USERS);
   const [roles] = useState<RoleDefinition[]>(SYSTEM_ROLES_DATA);
   const [activeTab, setActiveTab] = useState<
-    'DIRECTORIO' | 'MATRIZ_ROLES' | 'COBERTURA_ENTES' | 'LOGS_SEGURIDAD' | 'SOLICITUDES'
+    'DIRECTORIO' | 'MATRIZ_ROLES' | 'ASIGNACIONES_RACI' | 'COBERTURA_ENTES' | 'LOGS_SEGURIDAD' | 'SOLICITUDES'
   >('DIRECTORIO');
+
+  const [assignments, setAssignments] = useState<EnteAssignmentInfo[]>([]);
+  const [assignmentsLoading, setAssignmentsLoading] = useState(false);
+  const [assignmentsError, setAssignmentsError] = useState<string | null>(null);
+  const [assignmentSaving, setAssignmentSaving] = useState(false);
+  const [assignmentForm, setAssignmentForm] = useState<{
+    userId: string;
+    enteId: string;
+    rolEnte: EnteRole;
+  }>({
+    userId: '',
+    enteId: 'VTV',
+    rolEnte: 'OPERADOR_ENTE'
+  });
 
   interface RegistrationRequestRow {
     id: string;
@@ -174,6 +191,87 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
       loadRegistrationRequests();
     }
   }, [activeTab]);
+
+  const loadAssignments = async () => {
+    setAssignmentsLoading(true);
+    setAssignmentsError(null);
+    try {
+      const response = await fetch('/api/v1/admin/ente-assignments', { credentials: 'same-origin' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || data.message || 'No fue posible cargar las asignaciones RACI.');
+      }
+      setAssignments(Array.isArray(data.assignments) ? data.assignments : []);
+    } catch (error) {
+      setAssignmentsError(error instanceof Error ? error.message : 'Error de conexión.');
+    } finally {
+      setAssignmentsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'ASIGNACIONES_RACI') {
+      loadAssignments();
+      if (!assignmentForm.userId && users.length > 0) {
+        setAssignmentForm(prev => ({ ...prev, userId: users[0].id }));
+      }
+    }
+  }, [activeTab]);
+
+  const handleAssignRole = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!assignmentForm.userId || !assignmentForm.enteId || !assignmentForm.rolEnte) {
+      showToast('Seleccione usuario, ente y rol RACI.', 'error');
+      return;
+    }
+    setAssignmentSaving(true);
+    try {
+      const response = await fetch('/api/v1/admin/ente-assignments/assign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(assignmentForm)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) {
+        showToast(data.message || data.error || 'No fue posible asignar el rol.', 'error');
+        return;
+      }
+      showToast(data.message || 'Rol RACI asignado.', 'success');
+      await loadAssignments();
+    } catch {
+      showToast('Error de conexión al asignar el rol RACI.', 'error');
+    } finally {
+      setAssignmentSaving(false);
+    }
+  };
+
+  const handleRevokeRole = async (assignment: EnteAssignmentInfo) => {
+    setAssignmentSaving(true);
+    try {
+      const response = await fetch('/api/v1/admin/ente-assignments/revoke', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          userId: assignment.usuarioId,
+          enteId: assignment.enteId,
+          rolEnte: assignment.rolEnte
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) {
+        showToast(data.message || data.error || 'No fue posible revocar el rol.', 'error');
+        return;
+      }
+      showToast(data.message || 'Asignación revocada.', 'info');
+      await loadAssignments();
+    } catch {
+      showToast('Error de conexión al revocar el rol RACI.', 'error');
+    } finally {
+      setAssignmentSaving(false);
+    }
+  };
 
   const handleApproveRegistrationRequest = async (requestId: string) => {
     setProcessingRequestId(requestId);
@@ -775,6 +873,18 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
           >
             <Building2 className="w-4 h-4" />
             <span>Responsables por Ente Adscrito</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('ASIGNACIONES_RACI')}
+            className={`pb-3 px-1 text-sm font-semibold flex items-center space-x-2 border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'ASIGNACIONES_RACI'
+                ? 'border-blue-600 text-blue-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Layers className="w-4 h-4" />
+            <span>Asignaciones RACI por Ente</span>
           </button>
 
           <button
@@ -1590,6 +1700,171 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: ASIGNACIONES RACI POR ENTE */}
+      {activeTab === 'ASIGNACIONES_RACI' && (
+        <div className="space-y-4">
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 font-['Space_Grotesk']">
+                Estructura RACI Multi-Usuario por Ente
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Varias personas coexisten en un mismo ente con responsabilidades distintas: captura, revisión y aprobación,
+                consulta estratégica y auditoría. El operador que captura no puede aprobar su propia carga.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+              {ENTE_ROLE_OPTIONS.map(option => (
+                <div key={option.id} className={`rounded-xl border p-3 ${option.color}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-bold break-all">{option.siglas}</span>
+                    <span className="text-[11px] font-black shrink-0">{option.raci}</span>
+                  </div>
+                  <div className="text-xs font-bold mt-1">{option.label}</div>
+                  <p className="text-[11px] mt-1 opacity-80 leading-snug">{option.descripcion}</p>
+                </div>
+              ))}
+            </div>
+
+            <form
+              onSubmit={handleAssignRole}
+              className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end pt-4 border-t border-slate-100"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Funcionario</label>
+                <select
+                  value={assignmentForm.userId}
+                  onChange={event => setAssignmentForm(prev => ({ ...prev, userId: event.target.value }))}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                >
+                  <option value="">Seleccione un funcionario…</option>
+                  {users.map(user => (
+                    <option key={user.id} value={user.id}>
+                      {user.nombre} {user.apellido} · {user.enteAdscrito} ({user.id})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Ente adscrito</label>
+                <select
+                  value={assignmentForm.enteId}
+                  onChange={event => setAssignmentForm(prev => ({ ...prev, enteId: event.target.value }))}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                >
+                  {ENTES_MIPCCI.map(ente => (
+                    <option key={ente.id} value={ente.id}>
+                      {ente.siglas} · {ente.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Rol RACI en el ente</label>
+                <select
+                  value={assignmentForm.rolEnte}
+                  onChange={event =>
+                    setAssignmentForm(prev => ({ ...prev, rolEnte: event.target.value as EnteRole }))
+                  }
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                >
+                  {ENTE_ROLE_OPTIONS.map(option => (
+                    <option key={option.id} value={option.id}>
+                      {option.raci} · {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="submit"
+                disabled={assignmentSaving}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {assignmentSaving ? 'Guardando…' : 'Asignar rol RACI'}
+              </button>
+            </form>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-base font-bold text-slate-900 font-['Space_Grotesk']">
+                Asignaciones vigentes ({assignments.length})
+              </h3>
+              <button
+                type="button"
+                onClick={loadAssignments}
+                disabled={assignmentsLoading}
+                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-[11px] font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {assignmentsLoading ? 'Cargando…' : 'Refrescar'}
+              </button>
+            </div>
+
+            {assignmentsError && (
+              <div className="p-3 mb-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                {assignmentsError}
+              </div>
+            )}
+
+            {assignments.length === 0 ? (
+              <p className="text-xs text-slate-500">
+                No hay asignaciones RACI activas. Asigne al menos un operador y un coordinador por ente para habilitar el flujo de carga definitiva.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold">
+                      <th className="py-2.5 px-3">Ente</th>
+                      <th className="py-2.5 px-3">Funcionario</th>
+                      <th className="py-2.5 px-3">Rol RACI</th>
+                      <th className="py-2.5 px-3">Asignado</th>
+                      <th className="py-2.5 px-3 text-right">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {assignments.map(assignment => {
+                      const option = getEnteRoleOption(assignment.rolEnte);
+                      return (
+                        <tr key={`${assignment.usuarioId}-${assignment.enteId}-${assignment.rolEnte}`}>
+                          <td className="py-2.5 px-3 font-mono font-bold text-slate-800">{assignment.enteId}</td>
+                          <td className="py-2.5 px-3">
+                            <div className="font-semibold text-slate-900">
+                              {assignment.nombre} {assignment.apellido}{' '}
+                              <span className="font-mono text-[10px] text-slate-400">({assignment.usuarioId})</span>
+                            </div>
+                            <div className="text-[11px] text-slate-500">{assignment.cargo}</div>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold ${option.color}`}>
+                              {option.raci} · {option.siglas}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-500">
+                            {assignment.createdAt ? new Date(assignment.createdAt).toLocaleDateString('es-VE') : '—'}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleRevokeRole(assignment)}
+                              disabled={assignmentSaving}
+                              className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold cursor-pointer disabled:opacity-60"
+                            >
+                              Revocar
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}

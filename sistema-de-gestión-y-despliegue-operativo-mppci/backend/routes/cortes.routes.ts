@@ -2,11 +2,21 @@ import { Router } from 'express';
 import { db, withTransaction } from '../db/database';
 import { AuditService } from '../services/auditService';
 import { KpiService } from '../services/kpiService';
-import { AuthenticatedRequest } from '../middleware/authMiddleware';
+import {
+  AuthenticatedRequest,
+  authenticateToken,
+  csrfProtection,
+  requireRoles
+} from '../middleware/authMiddleware';
 
 export const cortesRouter = Router();
 
-cortesRouter.post('/cortes/cerrar', (req: AuthenticatedRequest, res) => {
+cortesRouter.post(
+  '/cortes/cerrar',
+  authenticateToken,
+  csrfProtection,
+  requireRoles('DIRECTOR_GENERAL', 'SUPER_ADMIN'),
+  (req: AuthenticatedRequest, res) => {
   const { corteId, semana, ano } = req.body;
 
   const corte = corteId
@@ -29,6 +39,18 @@ cortesRouter.post('/cortes/cerrar', (req: AuthenticatedRequest, res) => {
 
   try {
     snapshot = withTransaction(() => {
+      // Solo las capturas aprobadas por el coordinador RACI son carga definitiva.
+      const pendientes = db.prepare(`
+        SELECT COUNT(*) AS cnt FROM registros_captura
+        WHERE corte_id = ? AND estado <> 'APROBADO'
+      `).get(corte.id) as { cnt: number };
+
+      if (Number(pendientes.cnt) > 0) {
+        throw new Error(
+          `El corte ${corte.semana}/${corte.ano} tiene ${pendientes.cnt} captura(s) sin aprobación RACI del coordinador del ente.`
+        );
+      }
+
       const currentSnapshot = KpiService.assertCorteComplete(corte.id);
       const snapshotJson = JSON.stringify(currentSnapshot);
 
@@ -78,4 +100,5 @@ cortesRouter.post('/cortes/cerrar', (req: AuthenticatedRequest, res) => {
     corte: { ...corte, estado: 'CERRADO', fecha_cierre: closedAt },
     mensaje: `Corte ${corte.semana}/${corte.ano} cerrado formalmente.`
   });
-});
+  }
+);

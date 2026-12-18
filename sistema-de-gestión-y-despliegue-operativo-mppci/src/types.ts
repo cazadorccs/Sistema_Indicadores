@@ -647,6 +647,194 @@ export interface AutoNotification {
 
 export type AutomatedAlertNotification = AutoNotification;
 
+export type EnteRole =
+  | 'OPERADOR_ENTE'
+  | 'COORDINADOR_INDICADORES_ENTE'
+  | 'AUTORIDAD_ENTE'
+  | 'AUDITOR_ENTE';
+
+export interface EnteAssignmentInfo {
+  id?: number;
+  usuarioId?: string;
+  enteId: string;
+  rolEnte: EnteRole;
+  activo?: boolean;
+  nombre?: string;
+  apellido?: string;
+  cargo?: string;
+  email?: string;
+  enteAdscrito?: string;
+  rolSistema?: string;
+}
+
+export type CaptureWorkflowStatus =
+  | 'BORRADOR'
+  | 'EN_REVISION'
+  | 'OBSERVADO'
+  | 'CORREGIDO'
+  | 'APROBADO';
+
+export interface CaptureWorkflowRecord {
+  id: string;
+  corteId: number;
+  enteId: string;
+  usuarioId: string;
+  estado: CaptureWorkflowStatus;
+  version: number;
+  enviadoPor: string | null;
+  enviadoAt: string | null;
+  revisadoPor: string | null;
+  revisadoAt: string | null;
+  observaciones: string | null;
+  aprobadoPor: string | null;
+  aprobadoAt: string | null;
+  semana?: number;
+  ano?: number;
+  corteEstado?: string | null;
+}
+
+export interface CaptureWorkflowHistoryItem {
+  id: number;
+  capturaId: string;
+  estadoAnterior: string | null;
+  estadoNuevo: string;
+  actorId: string;
+  actorRole: string | null;
+  comentario: string | null;
+  createdAt: string;
+}
+
+export type CapturePeriodType = 'DIARIA' | 'SEMANAL' | 'MENSUAL_DIRECTA';
+
+export interface CaptureCalendarWindow {
+  tipo: CapturePeriodType;
+  habilitada: boolean;
+  fechaReferencia: string;
+  periodoDesde: string;
+  periodoHasta: string;
+  fechaLimite: string;
+  mensaje: string;
+}
+
+export interface CaptureCalendarSnapshot {
+  zonaHoraria: string;
+  fechaActual: string;
+  horaActual: string;
+  diaSemana: string;
+  esViernes: boolean;
+  esUltimoViernesDelMes: boolean;
+  semanaActual: {
+    semana: number;
+    ano: number;
+    periodoDesde: string;
+    periodoHasta: string;
+    viernesReferencia: string;
+  };
+  mesActual: { ano: number; mes: number; ultimoViernes: string };
+  ventanas: Record<CapturePeriodType, CaptureCalendarWindow>;
+  semanasDelMes: Array<{
+    semana: number;
+    ano: number;
+    viernes: string;
+    periodoDesde: string;
+    periodoHasta: string;
+  }>;
+}
+
+export interface WeeklyDailySummaryIndicator {
+  codigo: string;
+  nombre: string;
+  metodo: string;
+  metodoDescripcion: string;
+  valorResumen: number | null;
+  muestras: Array<{
+    capturaId: string;
+    fechaReferencia: string;
+    valor: number;
+    hash: string;
+  }>;
+}
+
+export interface WeeklyDailySummary {
+  enteId: string;
+  semana: number;
+  ano: number;
+  periodoDesde: string;
+  periodoHasta: string;
+  viernesReferencia: string;
+  diasConCapturaAprobada: number;
+  diasEsperados: number;
+  diasFaltantes: string[];
+  indicadores: WeeklyDailySummaryIndicator[];
+  advertencias: string[];
+}
+
+export interface MonthlyConsolidationItem {
+  codigo: string;
+  nombre: string;
+  frecuencia: string;
+  metodo: string;
+  metodoDescripcion: string;
+  formulaOficial: string | null;
+  valorConsolidado: number | null;
+  fuenteTipo: 'SEMANAL' | 'DIARIA' | 'MENSUAL_DIRECTA';
+  cantidadMuestras: number;
+  muestras: Array<{
+    fuente: string;
+    capturaId: string;
+    fechaReferencia: string | null;
+    semana?: number | null;
+    ano?: number | null;
+    valor: number;
+    hash: string;
+  }>;
+  advertencia?: string | null;
+}
+
+export interface MonthlyConsolidationWarning {
+  codigo: string;
+  tipo: string;
+  severidad: 'ALTA' | 'MEDIA' | 'INFO';
+  mensaje: string;
+  semana?: number;
+  ano?: number;
+  viernes?: string;
+}
+
+export interface MonthlyConsolidationView {
+  persistido: boolean;
+  consolidadoId?: string;
+  estadoRegistro?: string | null;
+  enteId: string;
+  ano: number;
+  mes: number;
+  formulaVersion: string;
+  estado: 'COMPLETO' | 'COMPLETO_CON_ADVERTENCIAS' | 'INCOMPLETO' | 'SIN_DATOS';
+  generadoAt: string;
+  semanas: Array<{
+    semana: number;
+    ano: number;
+    viernes: string;
+    periodoDesde: string;
+    periodoHasta: string;
+  }>;
+  items: MonthlyConsolidationItem[];
+  advertencias: MonthlyConsolidationWarning[];
+  fuentes: Array<{
+    tipoFuente: string;
+    capturaId: string;
+    fechaReferencia: string | null;
+    semana?: number | null;
+    ano?: number | null;
+    hashCaptura: string;
+  }>;
+  fuentesHash?: string;
+  hashSha256?: string;
+  generadoPor?: string | null;
+  aprobadoPor?: string | null;
+  aprobadoAt?: string | null;
+}
+
 export type SystemRole = 
   | 'SUPER_ADMIN'
   | 'MINISTRO'
@@ -691,6 +879,8 @@ export interface UserAccount {
   fechaEnrolamiento?: string;
   passwordHash?: string;
   passwordSalt?: string;
+  /** Asignaciones RACI por ente (multi-usuario y multi-rol por ente). */
+  asignacionesEnte?: EnteAssignmentInfo[];
 }
 
 export interface RoleDefinition {

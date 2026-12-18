@@ -72,6 +72,7 @@ import { Eje3InteligenciaCapture } from './instrument/Eje3InteligenciaCapture';
 import { Eje4GestionEstrategicaCapture } from './instrument/Eje4GestionEstrategicaCapture';
 import { ScicFormulaAssistantModal } from './ScicFormulaAssistantModal';
 import { EnteCaptureModule } from './EnteCaptureModule';
+import { CapturaWorkflowPanel } from './CapturaWorkflowPanel';
 
 interface DataCaptureModuleProps {
   currentReport: FullWeeklyReport;
@@ -176,8 +177,14 @@ export const DataCaptureModule: React.FC<DataCaptureModuleProps> = ({
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
   const [isFormulaAssistantOpen, setIsFormulaAssistantOpen] = useState(false);
+  const [workflowRefreshKey, setWorkflowRefreshKey] = useState(0);
 
-  const handleSave = (finalSubmit = false) => {
+  const resolveCutYear = (): number => {
+    const match = String(control.periodoHasta || '').match(/(\d{4})/);
+    return match ? Number(match[1]) : new Date().getFullYear();
+  };
+
+  const handleSave = async (finalSubmit = false) => {
     if (!canWriteToCurrentTab) {
       setSaveMessage('Acceso de solo lectura: no puede guardar ni refrendar desde este perfil.');
       return;
@@ -205,12 +212,73 @@ export const DataCaptureModule: React.FC<DataCaptureModuleProps> = ({
     };
 
     onSaveReport(updatedReport);
-    setSaveMessage(
-      finalSubmit 
-        ? `¡Datos de ${control.enteAdscrito} refrendados con hash criptográfico SHA-256 y enviados a Viceministerio!` 
-        : `¡Borrador de ${control.enteAdscrito} guardado exitosamente en el sistema!`
-    );
-    setTimeout(() => setSaveMessage(null), 5000);
+
+    const weekNumber = Number(control.semanaEpidemiologica) || Number(currentReport.control.semanaEpidemiologica) || 1;
+    const yearNumber = resolveCutYear();
+    const targetEnte = userEnte?.id || currentUser?.enteAdscrito || currentReport.control.enteAdscrito;
+
+    const indicadores = [
+      { codigo: 'IEC', valor: computedKPIs.iec, variables: {}, estatus: 'OPTIMO' },
+      { codigo: 'IRT', valor: computedKPIs.irt, variables: {}, estatus: 'OPTIMO' },
+      { codigo: 'ICD', valor: computedKPIs.icd, variables: {}, estatus: 'OPTIMO' },
+      { codigo: 'EE', valor: computedKPIs.ee, variables: {}, estatus: 'OPTIMO' },
+      { codigo: 'IVI', valor: computedKPIs.ivi, variables: {}, estatus: 'OPTIMO' }
+    ].filter(item => Number.isFinite(Number(item.valor)));
+
+    try {
+      const response = await fetch('/api/v1/captura/guardar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          semana: weekNumber,
+          ano: yearNumber,
+          enteId: targetEnte,
+          payload: {
+            control,
+            status: updatedReport.status,
+            hashIntegridad: hash,
+            kpisCalculados: computedKPIs,
+            validaciones: validations
+          },
+          indicadores
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok || !data.success) {
+        setSaveMessage(data.message || data.error || 'No fue posible guardar la captura en el servidor.');
+        setTimeout(() => setSaveMessage(null), 6000);
+        return;
+      }
+
+      if (finalSubmit && data.id) {
+        const sendResponse = await fetch('/api/v1/captura/enviar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ capturaId: data.id })
+        });
+        const sendData = await sendResponse.json().catch(() => ({}));
+        if (!sendResponse.ok || !sendData.success) {
+          setSaveMessage(sendData.error || sendData.message || 'Borrador guardado, pero no se pudo enviar a revisión.');
+        } else {
+          setSaveMessage(sendData.message || 'Captura enviada a revisión del coordinador del ente.');
+        }
+      } else {
+        setSaveMessage(
+          data.actualizado
+            ? data.message
+            : data.duplicado
+              ? data.message
+              : `Borrador de ${control.enteAdscrito} guardado en el servidor (${data.estado || 'BORRADOR'}).`
+        );
+      }
+      setWorkflowRefreshKey(prev => prev + 1);
+    } catch {
+      setSaveMessage('Sin conexión con el servidor: el borrador quedó solo en memoria local.');
+    }
+    setTimeout(() => setSaveMessage(null), 6000);
   };
 
   const handleExportJSON = () => {
@@ -472,6 +540,16 @@ export const DataCaptureModule: React.FC<DataCaptureModuleProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Flujo RACI de aprobación y carga definitiva del ente */}
+      <CapturaWorkflowPanel
+        currentUser={currentUser}
+        enteId={userEnte?.id || currentUser?.enteAdscrito || control.enteAdscrito}
+        semana={Number(control.semanaEpidemiologica) || 1}
+        ano={resolveCutYear()}
+        refreshKey={workflowRefreshKey}
+        onWorkflowChange={() => setWorkflowRefreshKey(prev => prev + 1)}
+      />
 
       {/* Main Layout: Active Capture Form on Left + Live 3-Level Validation Sidebar on Right */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

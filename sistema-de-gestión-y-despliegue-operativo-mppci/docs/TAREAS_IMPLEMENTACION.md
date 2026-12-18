@@ -217,3 +217,30 @@ pie title Avance del Roadmap
 - [x] **T-E.3:** Autoservicio de Recuperación de Contraseñas en dos pasos: Paso 1 con cotejo estricto de nómina oficial (Cédula + Correo/Teléfono) emitiendo código OTP de 6 dígitos y token temporal HMAC-SHA256 (15 min); Paso 2 con reasignación directa de contraseña y desbloqueo de cuenta (`PasswordRecoveryModal.tsx`).
 - [x] **T-E.4:** Panel de Gestión Administrativa para Directores (`UserManagementPanel.tsx`): columna de formalización con badges (`PRECARGADO`, `ENROLADO`, `BLOQUEADO`), visualización de foto de perfil, etiqueta de dispositivo vinculado, modal de cambio manual de contraseña y acción para forzar re-enrolamiento.
 - [x] **T-E.5:** Suites de pruebas automatizadas de seguridad criptográfica y persistencia SQLite (`tests/security/user-enrollment-crypto.test.ts`) con 43 pruebas en 11 suites con 100% PASS.
+
+---
+
+### Fase 14: Estructura RACI Multi-Usuario por Ente y Carga Definitiva (Completada con Éxito)
+- [x] **T-14.1:** Migración `006_raci_ente_capture_workflow`: tablas `usuario_asignaciones_ente` y `captura_historial_estados`, columnas de flujo en `registros_captura` y triggers de inmutabilidad.
+- [x] **T-14.2:** Servicio `backend/services/enteRoleService.ts` con roles `OPERADOR_ENTE` (R), `COORDINADOR_INDICADORES_ENTE` (C/A), `AUTORIDAD_ENTE` (I) y `AUDITOR_ENTE` (C/I), con asignación por ente y traducción de roles históricos.
+- [x] **T-14.3:** Endpoints `/api/v1/captura/guardar`, `/captura/enviar`, `/captura/revisar`, `/captura/estado` y `/captura/bandeja` con autorización RACI en servidor y bloqueo de autoaprobación.
+- [x] **T-14.4:** Endpoints administrativos `/api/v1/admin/ente-assignments` (listar, asignar, revocar) restringidos a `SUPER_ADMIN` con CSRF y auditoría.
+- [x] **T-14.5:** Cierre de corte condicionado a que todas las capturas del corte estén `APROBADO`.
+- [x] **T-14.6:** Panel `CapturaWorkflowPanel.tsx` integrado en `DataCaptureModule.tsx` con estados, historial, envío, aprobación/observación y bandeja de revisión.
+- [x] **T-14.7:** Pestaña **Asignaciones RACI por Ente** en `UserManagementPanel.tsx` para asignar y revocar roles por ente.
+- [x] **T-14.8:** Corrección del montaje de middleware en `backend/app.ts`: `requireRoles` de auditoría y cortes se declara por ruta para no bloquear `/api/v1/captura/*`.
+- [x] **T-14.9:** Pruebas `tests/security/ente-raci-workflow.test.ts` y `tests/unit/ente-raci-permissions.test.ts`.
+- [x] **T-14.10:** Decisión y contratos registrados en `docs/adr/ADR-0012-estructura-raci-multi-usuario-por-ente.md` y `docs/SEGURIDAD_ACCESOS.md` §9.
+
+---
+
+### Fase 15: Periodicidad Diaria, Semanal y Consolidado Mensual (Completada con Éxito)
+- [x] **T-15.1:** Servicio de calendario institucional `periodCalendarService.ts` con zona `America/Caracas`, regla viernes hasta 23:59, captura diaria del día en curso, último viernes mensual y semanas del mes.
+- [x] **T-15.2:** Migración `007_periodicidad_y_consolidado_mensual`: tablas `periodos_captura`, `registros_captura_periodica`, `valores_indicador_periodica`, `consolidados_mensuales`, `consolidado_fuentes` y triggers de inmutabilidad.
+- [x] **T-15.3:** Flujo RACI reutilizado para capturas `DIARIA` y `MENSUAL_DIRECTA` (guardar, enviar, revisar, estado, bandeja) con separación de funciones.
+- [x] **T-15.4:** Endpoints `GET /captura/calendario` y `GET /captura/resumen-semanal`; `POST /captura/guardar` ampliado con `tipoPeriodo` y validación de ventana en servidor.
+- [x] **T-15.5:** Servicio `monthlyConsolidationService.ts` y utilidad `monthlyAggregation.ts` con métodos `PROMEDIO`, `SUMA`, `ULTIMO_VALOR`, `MAXIMO`, `MINIMO` y `DIRECTO`.
+- [x] **T-15.6:** Endpoints de consolidado mensual de solo lectura: `GET /consolidados/mensuales`, `POST /generar` y `POST /aprobar` con advertencias, fuentes, hashes y auditoría.
+- [x] **T-15.7:** Formulario `EnteCaptureModule.tsx`: pestañas Diaria (hoy), Semanal (viernes), bloque mensual directo el último viernes y vista Mensual consolidada de solo lectura con advertencias, métodos y fórmulas.
+- [x] **T-15.8:** Pruebas `tests/unit/period-calendar.test.ts` y `tests/security/periodic-capture-monthly.test.ts`; reloj de prueba fijado en `tests/security/ente-raci-workflow.test.ts`.
+- [x] **T-15.9:** Documentación en `docs/adr/ADR-0013-periodicidad-diaria-semanal-y-consolidado-mensual.md`, `docs/SEGURIDAD_ACCESOS.md` §10 y `docs/04_DICCIONARIO_DE_DATOS.md`.

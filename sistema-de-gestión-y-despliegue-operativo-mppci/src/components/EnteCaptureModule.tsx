@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   Building2,
   Calendar,
+  CalendarClock,
   Clock,
   Filter,
   Search,
@@ -12,6 +13,7 @@ import {
   Calculator,
   CheckCircle2,
   AlertTriangle,
+  AlertCircle,
   Info,
   Check,
   ChevronDown,
@@ -23,6 +25,9 @@ import {
   TrendingUp,
   UserCheck,
   CheckSquare,
+  Lock,
+  RefreshCw,
+  Eye,
   X
 } from 'lucide-react';
 import { EnteChecklistManager } from './EnteChecklistManager';
@@ -30,7 +35,11 @@ import {
   FullWeeklyReport, 
   EnteInfo, 
   UserAccount, 
-  RACIRole 
+  RACIRole,
+  CaptureCalendarSnapshot,
+  WeeklyDailySummary,
+  MonthlyConsolidationView,
+  MonthlyConsolidationItem
 } from '../types';
 import { SCIC_INDICATORS_DATA, ScicIndicator } from '../data/scicIndicators';
 import { ENTES_MIPCCI } from '../data/mockData';
@@ -42,6 +51,11 @@ import {
 } from '../utils/enteIndicatorsMapping';
 import { downloadExcelTemplate } from '../utils/excelImportExportEngine';
 import { evaluateScicFormula } from '../utils/scicFormulaEngine';
+import {
+  canUserCaptureForEnte,
+  canUserReviewEnte
+} from '../utils/capturePermissions';
+import { getMonthlyAggregationMethod } from '../utils/monthlyAggregation';
 
 interface EnteCaptureModuleProps {
   currentReport: FullWeeklyReport;
@@ -120,6 +134,48 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [isEnteDropdownOpen, setIsEnteDropdownOpen] = useState(false);
   const [saveSuccessMessage, setSaveSuccessMessage] = useState<string | null>(null);
+  const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Calendario institucional y periodos
+  const [calendar, setCalendar] = useState<CaptureCalendarSnapshot | null>(null);
+  const [calendarError, setCalendarError] = useState<string | null>(null);
+  const [didInitFrequency, setDidInitFrequency] = useState(false);
+
+  // Resumen semanal de capturas diarias aprobadas
+  const [weeklySummary, setWeeklySummary] = useState<WeeklyDailySummary | null>(null);
+  const [weeklySummaryLoading, setWeeklySummaryLoading] = useState(false);
+
+  // Consolidado mensual de solo lectura
+  const [monthlyView, setMonthlyView] = useState<MonthlyConsolidationView | null>(null);
+  const [monthlyLoading, setMonthlyLoading] = useState(false);
+  const [monthlyError, setMonthlyError] = useState<string | null>(null);
+  const [monthlyBusy, setMonthlyBusy] = useState(false);
+
+  const userCanCapture = useMemo(
+    () => canUserCaptureForEnte(currentUser, selectedEnteId),
+    [currentUser, selectedEnteId]
+  );
+  const userCanReview = useMemo(() => {
+    if (canUserReviewEnte(currentUser, selectedEnteId)) return true;
+    return currentUser?.rolSistema === 'SUPER_ADMIN' || currentUser?.rolSistema === 'VICEMINISTRO';
+  }, [currentUser, selectedEnteId]);
+
+  const semanalWindowOpen = Boolean(calendar?.ventanas.SEMANAL.habilitada);
+  const monthlyDirectWindowOpen = Boolean(calendar?.ventanas.MENSUAL_DIRECTA.habilitada);
+  const saveDisabled =
+    isSaving ||
+    !calendar ||
+    !userCanCapture ||
+    (activeFrequency === 'Semanal' && !semanalWindowOpen) ||
+    (activeFrequency === 'Diaria' && !calendar?.ventanas.DIARIA.habilitada);
+  const currentMonthRef = calendar
+    ? `${calendar.mesActual.ano}-${String(calendar.mesActual.mes).padStart(2, '0')}`
+    : '';
+  const monthlyDirectIndicators = useMemo(
+    () => enteIndicators.filter(ind => ind.frecuencia === 'Mensual'),
+    [enteIndicators]
+  );
 
   // Form values state per indicator: { [codigo]: { variables, meta, logrado, observaciones } }
   const [records, setRecords] = useState<Record<string, IndicatorRecordState>>(() => {
@@ -164,6 +220,97 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
       return changed ? updated : prev;
     });
   }, [enteIndicators]);
+
+  // Cargar calendario institucional de ventanas de captura
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/v1/captura/calendario', { credentials: 'same-origin' })
+      .then(res => res.json())
+      .then(data => {
+        if (cancelled) return;
+        if (data.success && data.calendario) {
+          setCalendar(data.calendario);
+          setCalendarError(null);
+        } else {
+          setCalendarError(data.error || 'No fue posible cargar el calendario de captura.');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCalendarError('Sin conexión con el servidor para consultar el calendario institucional.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // En días distintos al viernes la vista operativa por defecto es la captura diaria.
+  useEffect(() => {
+    if (!calendar || didInitFrequency) return;
+    if (!calendar.esViernes) {
+      setActiveFrequency('Diaria');
+    }
+    setDidInitFrequency(true);
+  }, [calendar, didInitFrequency]);
+
+  // Resumen semanal de valores diarios aprobados (para el formulario del viernes)
+  useEffect(() => {
+    if (activeFrequency !== 'Semanal' || !calendar || !selectedEnteId) {
+      return;
+    }
+    let cancelled = false;
+    setWeeklySummaryLoading(true);
+    fetch(
+      `/api/v1/captura/resumen-semanal?enteId=${encodeURIComponent(selectedEnteId)}&semana=${calendar.semanaActual.semana}&ano=${calendar.semanaActual.ano}`,
+      { credentials: 'same-origin' }
+    )
+      .then(res => res.json())
+      .then(data => {
+        if (cancelled) return;
+        if (data.success && data.resumen) {
+          setWeeklySummary(data.resumen);
+        } else {
+          setWeeklySummary(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setWeeklySummary(null);
+      })
+      .finally(() => {
+        if (!cancelled) setWeeklySummaryLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeFrequency, calendar, selectedEnteId]);
+
+  const loadMonthlyView = () => {
+    if (!calendar || !selectedEnteId) return;
+    setMonthlyLoading(true);
+    setMonthlyError(null);
+    fetch(
+      `/api/v1/consolidados/mensuales?enteId=${encodeURIComponent(selectedEnteId)}&ano=${calendar.mesActual.ano}&mes=${calendar.mesActual.mes}`,
+      { credentials: 'same-origin' }
+    )
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.consolidado) {
+          setMonthlyView(data.consolidado as MonthlyConsolidationView);
+        } else {
+          setMonthlyView(null);
+          setMonthlyError(data.error || 'No fue posible cargar el consolidado mensual.');
+        }
+      })
+      .catch(() => {
+        setMonthlyError('Error de conexión al consultar el consolidado mensual.');
+      })
+      .finally(() => setMonthlyLoading(false));
+  };
+
+  useEffect(() => {
+    if (activeFrequency === 'Mensual' && calendar && selectedEnteId) {
+      loadMonthlyView();
+    }
+  }, [activeFrequency, calendar, selectedEnteId]);
 
   // Filtered indicators based on frequency tab and search query
   const filteredIndicators = useMemo(() => {
@@ -274,9 +421,137 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
     });
   };
 
-  // Save report with updated Ente data
-  const handleSaveEnteData = (finalSubmit = false) => {
-    // Generate updated report keeping existing data and attaching ente submission
+  const buildIndicatorPayload = (indicators: ScicIndicator[]) => {
+    return indicators
+      .map(ind => {
+        const rec = records[ind.codigo] || { variables: {} };
+        const valor = Number(rec.logrado ?? 0);
+        return {
+          codigo: ind.codigo,
+          valor: Number.isFinite(valor) ? valor : 0,
+          variables: rec.variables || {},
+          estatus: 'OPTIMO'
+        };
+      })
+      .filter(
+        item =>
+          item.valor !== 0 ||
+          Object.values(item.variables).some(variable => Number(variable) !== 0)
+      );
+  };
+
+  const persistCapture = async (options: {
+    tipoPeriodo: 'DIARIA' | 'SEMANAL' | 'MENSUAL_DIRECTA';
+    indicadores: ScicIndicator[];
+    finalSubmit: boolean;
+  }): Promise<{ success: boolean; message: string; capturaId?: string }> => {
+    if (!calendar) {
+      return {
+        success: false,
+        message: 'Calendario institucional no disponible. Recargue la página o verifique la conexión.'
+      };
+    }
+
+    const body: Record<string, any> = {
+      tipoPeriodo: options.tipoPeriodo,
+      enteId: selectedEnteId,
+      payload: {
+        control: currentReport.control,
+        kpisCalculados: currentReport.kpisCalculados,
+        periodo: {
+          tipo: options.tipoPeriodo,
+          fechaReferencia:
+            options.tipoPeriodo === 'DIARIA'
+              ? calendar.fechaActual
+              : options.tipoPeriodo === 'MENSUAL_DIRECTA'
+                ? currentMonthRef
+                : calendar.semanaActual.viernesReferencia
+        }
+      },
+      indicadores: buildIndicatorPayload(options.indicadores)
+    };
+
+    if (options.tipoPeriodo === 'SEMANAL') {
+      body.semana = calendar.semanaActual.semana;
+      body.ano = calendar.semanaActual.ano;
+    } else if (options.tipoPeriodo === 'DIARIA') {
+      body.fechaReferencia = calendar.fechaActual;
+    } else {
+      body.fechaReferencia = currentMonthRef;
+    }
+
+    const saveRes = await fetch('/api/v1/captura/guardar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(body)
+    });
+    const saveData = await saveRes.json().catch(() => ({}));
+    if (!saveRes.ok || !saveData.success) {
+      return {
+        success: false,
+        message: saveData.error || saveData.message || 'No fue posible guardar la captura.'
+      };
+    }
+
+    if (options.finalSubmit) {
+      const sendRes = await fetch('/api/v1/captura/enviar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ capturaId: saveData.id })
+      });
+      const sendData = await sendRes.json().catch(() => ({}));
+      if (!sendRes.ok || !sendData.success) {
+        return {
+          success: false,
+          message:
+            sendData.error ||
+            sendData.message ||
+            'Borrador guardado, pero no se pudo enviar a revisión del coordinador.'
+        };
+      }
+      return {
+        success: true,
+        message: sendData.message || 'Captura enviada a revisión del coordinador.',
+        capturaId: saveData.id
+      };
+    }
+
+    return {
+      success: true,
+      message: saveData.message || 'Borrador guardado en el servidor.',
+      capturaId: saveData.id
+    };
+  };
+
+  // Save report with updated Ente data for the active period (Diaria/Semanal)
+  const handleSaveEnteData = async (finalSubmit = false) => {
+    if (activeFrequency === 'Mensual') {
+      setSaveErrorMessage('El consolidado mensual es de solo lectura; no admite edición ni guardado.');
+      return;
+    }
+    if (!userCanCapture) {
+      setSaveErrorMessage('Su perfil RACI no posee el rol OPERADOR_ENTE de captura para este ente.');
+      return;
+    }
+    if (activeFrequency === 'Semanal' && !semanalWindowOpen) {
+      setSaveErrorMessage(
+        calendar?.ventanas.SEMANAL.mensaje ||
+          'La captura semanal solo está habilitada los viernes hasta las 23:59.'
+      );
+      return;
+    }
+    if (activeFrequency === 'Diaria' && calendar && !calendar.ventanas.DIARIA.habilitada) {
+      setSaveErrorMessage(calendar.ventanas.DIARIA.mensaje);
+      return;
+    }
+
+    const tipoPeriodo: 'DIARIA' | 'SEMANAL' =
+      activeFrequency === 'Diaria' ? 'DIARIA' : 'SEMANAL';
+    const targetFrequency = tipoPeriodo === 'DIARIA' ? 'Diaria' : 'Semanal';
+    const periodIndicators = enteIndicators.filter(ind => ind.frecuencia === targetFrequency);
+
     const updatedReport: FullWeeklyReport = {
       ...currentReport,
       control: {
@@ -285,19 +560,134 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
         responsableEnte: currentEnte.director,
         cedulaIdentidad: currentEnte.cedula,
         correo: currentEnte.email,
-        regionLocalidad: currentEnte.region
+        regionLocalidad: currentEnte.region,
+        semanaEpidemiologica: calendar?.semanaActual.semana ?? currentReport.control.semanaEpidemiologica
       },
-      status: finalSubmit ? 'EN_REVISION' : 'BORRADOR',
-      fechaUltimaModificacion: new Date().toISOString()
+      status: finalSubmit ? 'EN_REVISION' : 'BORRADOR'
     };
 
-    onSaveReport(updatedReport);
-    setSaveSuccessMessage(
-      finalSubmit
-        ? `¡Corte semanal de ${currentEnte.siglas} refrendado con Hash Criptográfico SHA-256 y despachado a la Sala de la Vicepresidencia (VSCC)!`
-        : `¡Borrador de ${currentEnte.siglas} guardado exitosamente en el sistema!`
-    );
-    setTimeout(() => setSaveSuccessMessage(null), 5000);
+    setIsSaving(true);
+    setSaveSuccessMessage(null);
+    setSaveErrorMessage(null);
+    try {
+      const result = await persistCapture({ tipoPeriodo, indicadores: periodIndicators, finalSubmit });
+      if (!result.success) {
+        setSaveErrorMessage(result.message);
+        return;
+      }
+      onSaveReport(updatedReport);
+      setSaveSuccessMessage(result.message);
+    } catch {
+      setSaveErrorMessage('Sin conexión con el servidor: el borrador quedó solo en memoria local.');
+    } finally {
+      setIsSaving(false);
+      setTimeout(() => {
+        setSaveSuccessMessage(null);
+        setSaveErrorMessage(null);
+      }, 7000);
+    }
+  };
+
+  // Bloque mensual directo (solo último viernes del mes)
+  const handleSaveMonthlyDirect = async (finalSubmit = false) => {
+    if (!monthlyDirectWindowOpen) {
+      setSaveErrorMessage(
+        calendar?.ventanas.MENSUAL_DIRECTA.mensaje ||
+          'La carga mensual directa solo se habilita el último viernes del mes.'
+      );
+      return;
+    }
+    if (!userCanCapture) {
+      setSaveErrorMessage('Su perfil RACI no posee el rol OPERADOR_ENTE de captura para este ente.');
+      return;
+    }
+
+    setIsSaving(true);
+    setSaveSuccessMessage(null);
+    setSaveErrorMessage(null);
+    try {
+      const result = await persistCapture({
+        tipoPeriodo: 'MENSUAL_DIRECTA',
+        indicadores: monthlyDirectIndicators,
+        finalSubmit
+      });
+      if (!result.success) {
+        setSaveErrorMessage(result.message);
+        return;
+      }
+      setSaveSuccessMessage(result.message);
+      if (activeFrequency === 'Mensual') {
+        loadMonthlyView();
+      }
+    } catch {
+      setSaveErrorMessage('Sin conexión con el servidor al guardar la captura mensual directa.');
+    } finally {
+      setIsSaving(false);
+      setTimeout(() => {
+        setSaveSuccessMessage(null);
+        setSaveErrorMessage(null);
+      }, 7000);
+    }
+  };
+
+  const handleGenerateMonthly = async () => {
+    if (!calendar) return;
+    setMonthlyBusy(true);
+    setMonthlyError(null);
+    try {
+      const response = await fetch('/api/v1/consolidados/mensuales/generar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          enteId: selectedEnteId,
+          ano: calendar.mesActual.ano,
+          mes: calendar.mesActual.mes
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) {
+        setMonthlyError(data.error || data.message || 'No fue posible generar el consolidado mensual.');
+        return;
+      }
+      if (data.consolidado) setMonthlyView(data.consolidado);
+      setSaveSuccessMessage(data.message || 'Consolidado mensual generado.');
+      setTimeout(() => setSaveSuccessMessage(null), 6000);
+    } catch {
+      setMonthlyError('Error de conexión al generar el consolidado mensual.');
+    } finally {
+      setMonthlyBusy(false);
+    }
+  };
+
+  const handleApproveMonthly = async () => {
+    if (!calendar) return;
+    setMonthlyBusy(true);
+    setMonthlyError(null);
+    try {
+      const response = await fetch('/api/v1/consolidados/mensuales/aprobar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          enteId: selectedEnteId,
+          ano: calendar.mesActual.ano,
+          mes: calendar.mesActual.mes
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) {
+        setMonthlyError(data.error || data.message || 'No fue posible aprobar el consolidado mensual.');
+        return;
+      }
+      if (data.consolidado) setMonthlyView(data.consolidado);
+      setSaveSuccessMessage(data.message || 'Consolidado mensual aprobado.');
+      setTimeout(() => setSaveSuccessMessage(null), 6000);
+    } catch {
+      setMonthlyError('Error de conexión al aprobar el consolidado mensual.');
+    } finally {
+      setMonthlyBusy(false);
+    }
   };
 
   return (
@@ -410,23 +800,37 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => handleSaveEnteData(false)}
-              className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
-            >
-              <Save className="w-3.5 h-3.5 text-blue-400" />
-              <span>Borrador</span>
-            </button>
+            {activeFrequency !== 'Mensual' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleSaveEnteData(false)}
+                  disabled={saveDisabled}
+                  className="px-3 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-700 text-slate-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                  title={!userCanCapture ? 'Requiere rol OPERADOR_ENTE del ente' : undefined}
+                >
+                  <Save className="w-3.5 h-3.5 text-blue-400" />
+                  <span>{activeFrequency === 'Diaria' ? 'Borrador diario' : 'Borrador semanal'}</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => handleSaveEnteData(true)}
-              className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>Refrendar y Enviar</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveEnteData(true)}
+                  disabled={saveDisabled}
+                  className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{activeFrequency === 'Diaria' ? 'Enviar diaria a revisión' : 'Refrendar y Enviar'}</span>
+                </button>
+              </>
+            )}
+
+            {activeFrequency === 'Mensual' && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-2 bg-purple-950/60 border border-purple-700/50 rounded-xl text-[11px] font-semibold text-purple-200">
+                <Lock className="w-3.5 h-3.5" />
+                <span>Vista mensual de solo lectura</span>
+              </span>
+            )}
           </div>
         </div>
 
@@ -435,6 +839,13 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
           <div className="p-3 bg-emerald-950/80 border border-emerald-500/50 rounded-xl text-xs text-emerald-300 flex items-center space-x-2 animate-in fade-in">
             <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-400" />
             <span>{saveSuccessMessage}</span>
+          </div>
+        )}
+
+        {saveErrorMessage && (
+          <div className="p-3 bg-rose-950/80 border border-rose-500/50 rounded-xl text-xs text-rose-200 flex items-center space-x-2 animate-in fade-in">
+            <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
+            <span>{saveErrorMessage}</span>
           </div>
         )}
 
@@ -447,9 +858,14 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
           </div>
 
           <div className="bg-white/5 p-3 rounded-xl border border-white/10 space-y-1">
-            <span className="text-[10px] text-slate-400 uppercase font-semibold">Corte Semanal Obligatorio</span>
-            <div className="font-semibold text-blue-300 font-mono">Semana {currentReport.control.semanaEpidemiologica || 36}</div>
-            <div className="text-[10px] text-slate-400">Domingo a Sábado (Límite: Lunes 10:00 AM)</div>
+            <span className="text-[10px] text-slate-400 uppercase font-semibold">Ventana de Captura Institucional</span>
+            <div className="font-semibold text-blue-300 font-mono">
+              {calendar ? `${calendar.diaSemana} ${calendar.fechaActual} · ${calendar.horaActual}` : 'Consultando calendario…'}
+            </div>
+            <div className="text-[10px] text-slate-400 leading-snug">
+              Diaria hasta 23:59 · Semanal {semanalWindowOpen ? 'ABIERTA' : 'solo viernes'} · Mensual directa{' '}
+              {monthlyDirectWindowOpen ? 'ABIERTA' : `último viernes ${calendar?.mesActual.ultimoViernes || '—'}`}
+            </div>
           </div>
 
           <div className="bg-white/5 p-3 rounded-xl border border-white/10 space-y-1">
@@ -479,30 +895,55 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
         </div>
       </div>
 
+      {/* Calendario institucional y ventanas de captura */}
+      <div className="bg-slate-900 text-white rounded-xl border border-slate-800 p-4 shadow-sm space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <CalendarClock className="w-4 h-4 text-blue-400 mt-0.5" />
+            <div className="text-xs">
+              <div className="font-bold">
+                Calendario Institucional · {calendar ? `${calendar.diaSemana} ${calendar.fechaActual} (${calendar.horaActual})` : 'Cargando…'}
+              </div>
+              <div className="text-[11px] text-slate-300 mt-0.5">
+                {calendar
+                  ? `Zona: ${calendar.zonaHoraria} · Semana epidemiológica ${calendar.semanaActual.semana}/${calendar.semanaActual.ano} (${calendar.semanaActual.periodoDesde} al ${calendar.semanaActual.periodoHasta})`
+                  : calendarError || 'Consultando ventanas de captura en el servidor…'}
+              </div>
+            </div>
+          </div>
+          {calendar && (
+            <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
+              <span className="px-2 py-1 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                Diaria: hasta 23:59
+              </span>
+              <span className={`px-2 py-1 rounded-md border ${semanalWindowOpen ? 'bg-blue-500/15 text-blue-200 border-blue-500/30' : 'bg-slate-800 text-slate-400 border-slate-700'}`}>
+                Semanal: {semanalWindowOpen ? 'ABIERTA hasta 23:59' : 'solo viernes'}
+              </span>
+              <span className={`px-2 py-1 rounded-md border ${monthlyDirectWindowOpen ? 'bg-purple-500/15 text-purple-200 border-purple-500/30' : 'bg-slate-800 text-slate-400 border-slate-700'}`}>
+                Mensual directa: {monthlyDirectWindowOpen ? 'ABIERTA' : `último viernes ${calendar.mesActual.ultimoViernes}`}
+              </span>
+            </div>
+          )}
+        </div>
+        {calendar && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+            <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300">
+              {calendar.ventanas.DIARIA.mensaje}
+            </div>
+            <div className={`p-2.5 rounded-lg border ${semanalWindowOpen ? 'bg-blue-950/60 border-blue-800 text-blue-200' : 'bg-slate-800/80 border-slate-700 text-slate-400'}`}>
+              {calendar.ventanas.SEMANAL.mensaje}
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Filter Tabs and Quick Search Bar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-xs font-bold text-slate-500 mr-2 flex items-center gap-1">
             <Filter className="w-3.5 h-3.5 text-slate-400" />
-            <span>Frecuencia:</span>
+            <span>Periodicidad:</span>
           </span>
-
-          <button
-            type="button"
-            onClick={() => setActiveFrequency('Semanal')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeFrequency === 'Semanal'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-            }`}
-          >
-            <span>Semanal (Corte Regular)</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${
-              activeFrequency === 'Semanal' ? 'bg-blue-700 text-blue-100' : 'bg-slate-200 text-slate-700'
-            }`}>
-              {stats.semanales}
-            </span>
-          </button>
 
           <button
             type="button"
@@ -513,11 +954,34 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
                 : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
             }`}
           >
-            <span>Diaria (Acumulada)</span>
+            <Calendar className="w-3.5 h-3.5" />
+            <span>Diaria (Hoy · 23:59)</span>
             <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${
               activeFrequency === 'Diaria' ? 'bg-emerald-700 text-emerald-100' : 'bg-slate-200 text-slate-700'
             }`}>
               {stats.diarias}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveFrequency('Semanal')}
+            disabled={!semanalWindowOpen}
+            title={semanalWindowOpen ? 'Captura semanal habilitada hasta las 23:59' : (calendar?.ventanas.SEMANAL.mensaje || 'Solo viernes hasta las 23:59')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              !semanalWindowOpen
+                ? 'bg-slate-100 text-slate-400 opacity-60 cursor-not-allowed'
+                : activeFrequency === 'Semanal'
+                  ? 'bg-blue-600 text-white shadow-xs cursor-pointer'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer'
+            }`}
+          >
+            {!semanalWindowOpen && <Lock className="w-3 h-3" />}
+            <span>Semanal (Viernes)</span>
+            <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${
+              activeFrequency === 'Semanal' && semanalWindowOpen ? 'bg-blue-700 text-blue-100' : 'bg-slate-200 text-slate-700'
+            }`}>
+              {stats.semanales}
             </span>
           </button>
 
@@ -530,28 +994,12 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
                 : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
             }`}
           >
-            <span>Mensual</span>
+            <Eye className="w-3.5 h-3.5" />
+            <span>Mensual (Consolidado · solo lectura)</span>
             <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${
               activeFrequency === 'Mensual' ? 'bg-purple-700 text-purple-100' : 'bg-slate-200 text-slate-700'
             }`}>
               {stats.mensuales}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveFrequency('TODAS')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeFrequency === 'TODAS'
-                ? 'bg-slate-800 text-white shadow-xs'
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-            }`}
-          >
-            <span>Todos los Indicadores</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${
-              activeFrequency === 'TODAS' ? 'bg-slate-900 text-slate-100' : 'bg-slate-200 text-slate-700'
-            }`}>
-              {stats.total}
             </span>
           </button>
         </div>
@@ -569,7 +1017,377 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
         </div>
       </div>
 
+      {/* VISTA MENSUAL CONSOLIDADA (SOLO LECTURA) */}
+      {activeFrequency === 'Mensual' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-purple-200 p-5 space-y-4 shadow-sm">
+            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 text-[11px] font-bold text-purple-700 uppercase tracking-wider">
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Vista mensual de solo lectura</span>
+                </div>
+                <h3 className="text-base font-bold text-slate-900 font-['Space_Grotesk'] mt-1">
+                  Consolidado Mensual · {currentEnte?.siglas} · {currentMonthRef || '—'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5 max-w-3xl">
+                  Resultado calculado exclusivamente con capturas aprobadas (semanales, diarias y mensual directa del último viernes).
+                  Los datos faltantes generan advertencias y no bloquean la consolidación. Esta vista no permite editar valores.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={loadMonthlyView}
+                  disabled={monthlyLoading}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${monthlyLoading ? 'animate-spin' : ''}`} />
+                  <span>Actualizar</span>
+                </button>
+                {userCanReview && monthlyView?.estadoRegistro !== 'APROBADO' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleGenerateMonthly}
+                      disabled={monthlyBusy}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{monthlyBusy ? 'Procesando…' : 'Generar instantánea'}</span>
+                    </button>
+                    {monthlyView?.persistido && (
+                      <button
+                        type="button"
+                        onClick={handleApproveMonthly}
+                        disabled={monthlyBusy}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Aprobar consolidado</span>
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+
+            {monthlyError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{monthlyError}</span>
+              </div>
+            )}
+
+            {monthlyLoading && !monthlyView && (
+              <p className="text-xs text-slate-500">Calculando consolidado mensual a partir de fuentes aprobadas…</p>
+            )}
+
+            {monthlyView && (
+              <>
+                <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold">
+                  <span className={`px-2 py-1 rounded-md border ${
+                    monthlyView.estado === 'COMPLETO'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : monthlyView.estado === 'COMPLETO_CON_ADVERTENCIAS'
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : monthlyView.estado === 'SIN_DATOS'
+                          ? 'bg-slate-100 text-slate-600 border-slate-200'
+                          : 'bg-rose-50 text-rose-700 border-rose-200'
+                  }`}>
+                    Estado: {monthlyView.estado}
+                  </span>
+                  <span className="px-2 py-1 rounded-md bg-slate-100 text-slate-600 border border-slate-200">
+                    {monthlyView.persistido
+                      ? `Instantánea ${monthlyView.consolidadoId} · ${monthlyView.estadoRegistro}`
+                      : 'Vista previa calculada (sin persistir)'}
+                  </span>
+                  <span className="px-2 py-1 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
+                    Fórmula {monthlyView.formulaVersion}
+                  </span>
+                  {monthlyView.aprobadoPor && (
+                    <span className="px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      Aprobado por {monthlyView.aprobadoPor}
+                    </span>
+                  )}
+                  <span className="px-2 py-1 rounded-md bg-slate-100 text-slate-600 border border-slate-200">
+                    Fuentes aprobadas: {monthlyView.fuentes.length}
+                  </span>
+                </div>
+
+                {monthlyView.advertencias.length > 0 && (
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-1">
+                    <div className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <span>Advertencias de consolidación ({monthlyView.advertencias.length})</span>
+                    </div>
+                    <ul className="list-disc list-inside text-[11px] text-amber-800 space-y-0.5 max-h-40 overflow-y-auto">
+                      {monthlyView.advertencias.map((warning, idx) => (
+                        <li key={`${warning.tipo}-${idx}`}>{warning.mensaje}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold">
+                        <th className="py-2.5 px-3">Código</th>
+                        <th className="py-2.5 px-3">Indicador</th>
+                        <th className="py-2.5 px-3">Frecuencia</th>
+                        <th className="py-2.5 px-3">Método mensual</th>
+                        <th className="py-2.5 px-3 text-right">Valor consolidado</th>
+                        <th className="py-2.5 px-3">Fuentes</th>
+                        <th className="py-2.5 px-3">Fórmula oficial</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {monthlyView.items.map(item => (
+                        <tr key={item.codigo} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 px-3 font-mono font-bold text-slate-900">{item.codigo}</td>
+                          <td className="py-2.5 px-3 text-slate-700">{item.nombre}</td>
+                          <td className="py-2.5 px-3 text-slate-500">{item.frecuencia}</td>
+                          <td className="py-2.5 px-3">
+                            <span className="font-semibold text-slate-800">{item.metodo}</span>
+                            <div className="text-[10px] text-slate-500">{item.metodoDescripcion}</div>
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
+                            {item.valorConsolidado !== null
+                              ? item.valorConsolidado.toLocaleString('es-VE')
+                              : 'Sin datos'}
+                          </td>
+                          <td className="py-2.5 px-3 text-[11px] text-slate-500">
+                            {item.cantidadMuestras} · {item.fuenteTipo}
+                          </td>
+                          <td className="py-2.5 px-3 text-[11px]">
+                            <code className="font-mono text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100">
+                              {item.formulaOficial || '—'}
+                            </code>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="text-[10px] text-slate-500 space-y-0.5">
+                  <div>
+                    Semanas del mes: {monthlyView.semanas.map(s => `${s.semana}/${s.ano} (${s.viernes})`).join(', ') || '—'}
+                  </div>
+                  {monthlyView.hashSha256 && (
+                    <div className="font-mono">
+                      Hash del consolidado: {monthlyView.hashSha256}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* RESUMEN SEMANAL DE DIARIAS APROBADAS + BLOQUE MENSUAL DIRECTO */}
+      {activeFrequency === 'Semanal' && (
+        <div className="bg-white rounded-2xl border border-blue-200 p-4 space-y-2 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-blue-800">
+              <Layers className="w-4 h-4 text-blue-600" />
+              <span>Resumen semanal de valores diarios aprobados</span>
+            </div>
+            <span className="text-[11px] text-slate-500">
+              {weeklySummary
+                ? `Corte ${weeklySummary.semana}/${weeklySummary.ano} · ${weeklySummary.periodoDesde} al ${weeklySummary.periodoHasta}`
+                : 'Cargando…'}
+            </span>
+          </div>
+          {weeklySummaryLoading ? (
+            <p className="text-xs text-slate-500">Consultando capturas diarias aprobadas…</p>
+          ) : weeklySummary ? (
+            <>
+              <div className="text-[11px] text-slate-600">
+                Días con captura diaria aprobada:{' '}
+                <strong>{weeklySummary.diasConCapturaAprobada} de {weeklySummary.diasEsperados}</strong>
+                {weeklySummary.diasFaltantes.length > 0 && (
+                  <span className="text-amber-700">
+                    {' '}· Advertencia: faltan {weeklySummary.diasFaltantes.length} día(s) ({weeklySummary.diasFaltantes.join(', ')})
+                  </span>
+                )}
+              </div>
+              {weeklySummary.indicadores.length === 0 ? (
+                <p className="text-xs text-slate-500">Aún no hay valores diarios aprobados en esta semana.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-[11px] border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-600">
+                        <th className="py-1.5 pr-2">Código</th>
+                        <th className="py-1.5 pr-2">Indicador</th>
+                        <th className="py-1.5 pr-2">Método</th>
+                        <th className="py-1.5 pr-2 text-right">Valor resumen</th>
+                        <th className="py-1.5 pr-2 text-right">Muestras</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {weeklySummary.indicadores.map(ind => (
+                        <tr key={ind.codigo}>
+                          <td className="py-1.5 pr-2 font-mono font-bold text-slate-800">{ind.codigo}</td>
+                          <td className="py-1.5 pr-2 text-slate-700">{ind.nombre}</td>
+                          <td className="py-1.5 pr-2 text-slate-500">{ind.metodo}</td>
+                          <td className="py-1.5 pr-2 text-right font-mono font-bold text-slate-900">
+                            {ind.valorResumen !== null ? ind.valorResumen.toLocaleString('es-VE') : '—'}
+                          </td>
+                          <td className="py-1.5 pr-2 text-right text-slate-500">{ind.muestras.length}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="text-xs text-slate-500">No fue posible consultar el resumen semanal de capturas diarias.</p>
+          )}
+        </div>
+      )}
+
+      {activeFrequency === 'Semanal' && (
+        <div className={`rounded-2xl border p-4 space-y-3 shadow-sm ${
+          monthlyDirectWindowOpen ? 'bg-purple-50/70 border-purple-300' : 'bg-slate-50 border-slate-200'
+        }`}>
+          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-bold text-purple-900">
+                {monthlyDirectWindowOpen ? (
+                  <CalendarClock className="w-4 h-4 text-purple-600" />
+                ) : (
+                  <Lock className="w-4 h-4 text-slate-500" />
+                )}
+                <span>Bloque mensual directo · Último viernes del mes</span>
+              </div>
+              <p className="text-[11px] text-slate-600 mt-1">
+                {calendar?.ventanas.MENSUAL_DIRECTA.mensaje || 'La carga mensual directa solo se habilita el último viernes del mes hasta las 23:59.'}
+                {' '}Mes de referencia: <strong>{currentMonthRef || '—'}</strong> · Indicadores mensuales del ente:{' '}
+                <strong>{monthlyDirectIndicators.length}</strong>.
+              </p>
+            </div>
+            {monthlyDirectIndicators.length > 0 && monthlyDirectWindowOpen && userCanCapture && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => handleSaveMonthlyDirect(false)}
+                  disabled={isSaving}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>Borrador mensual</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveMonthlyDirect(true)}
+                  disabled={isSaving}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Enviar mensual a revisión</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {monthlyDirectIndicators.length === 0 ? (
+            <p className="text-[11px] text-slate-500">
+              Este ente no tiene indicadores con frecuencia Mensual en su checklist.
+            </p>
+          ) : !monthlyDirectWindowOpen ? (
+            <p className="text-[11px] text-slate-500">
+              Los indicadores mensuales directos se habilitan para edición el último viernes del mes
+              ({calendar?.mesActual.ultimoViernes || '—'}) hasta las 23:59. El consolidado mensual se consulta en la pestaña Mensual.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              {monthlyDirectIndicators.map(indicator => {
+                const rec = records[indicator.codigo] || { variables: {} };
+                const parsedVars = parseIndicatorVariables(indicator);
+                return (
+                  <div key={indicator.id || indicator.codigo} className="bg-white rounded-xl border border-purple-200 p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 bg-purple-100 text-purple-800 border border-purple-200 font-mono font-bold text-[10px] rounded">
+                            {indicator.codigo}
+                          </span>
+                          <span className="text-[10px] text-slate-500">{indicator.dimension}</span>
+                        </div>
+                        <div className="text-xs font-bold text-slate-900 mt-1">{indicator.nombre}</div>
+                        <div className="text-[11px] text-slate-500">{indicator.descripcion}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[9px] uppercase font-bold text-slate-400">Valor</div>
+                        <div className="text-base font-mono font-bold text-slate-900">
+                          {rec.logrado !== undefined ? rec.logrado.toLocaleString() : '0'}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {parsedVars.map(variable => (
+                        <div key={variable.key} className="bg-slate-50 p-2 rounded-lg border border-slate-200">
+                          <label className="block text-[10px] font-bold font-mono text-slate-700 mb-1">
+                            {variable.key}
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            disabled={!userCanCapture}
+                            value={rec.variables[variable.key] ?? ''}
+                            onChange={e => handleVariableChange(indicator.codigo, variable.key, e.target.value)}
+                            placeholder="0"
+                            className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/30 disabled:bg-slate-100"
+                          />
+                        </div>
+                      ))}
+                      <div className="bg-slate-50 p-2 rounded-lg border border-slate-200">
+                        <label className="block text-[10px] font-bold text-slate-700 mb-1">Meta Mensual</label>
+                        <input
+                          type="number"
+                          step="any"
+                          disabled={!userCanCapture}
+                          value={rec.meta ?? ''}
+                          onChange={e => handleMetaChange(indicator.codigo, e.target.value)}
+                          placeholder="Meta"
+                          className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500/30 disabled:bg-slate-100"
+                        />
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      disabled={!userCanCapture}
+                      value={rec.observaciones || ''}
+                      onChange={e => handleObservacionesChange(indicator.codigo, e.target.value)}
+                      placeholder="Observaciones técnicas del reporte mensual…"
+                      className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500/30 disabled:bg-slate-100"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeFrequency === 'Diaria' && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-[11px] text-emerald-900 flex items-start gap-2">
+          <Calendar className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" />
+          <span>
+            Captura diaria del <strong>{calendar?.fechaActual || 'día en curso'}</strong> (ventana hasta las 23:59, hora de Venezuela).
+            Solo se muestran indicadores con frecuencia <strong>Diaria</strong> asignados al ente {currentEnte?.siglas}.
+            El resumen consolidado de la semana se consulta en la pestaña Semanal los viernes.
+          </span>
+        </div>
+      )}
+
       {/* List of Parameterized Indicators for this Ente */}
+      {activeFrequency !== 'Mensual' && (
       <div className="space-y-4">
         {filteredIndicators.length === 0 ? (
           <div className="bg-white rounded-xl border border-slate-200 p-8 text-center space-y-2">
@@ -679,10 +1497,11 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
                         <input
                           type="number"
                           step="any"
+                          disabled={!userCanCapture}
                           value={rec.variables[v.key] ?? ''}
                           onChange={(e) => handleVariableChange(indicator.codigo, v.key, e.target.value)}
                           placeholder="0"
-                          className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                          className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 disabled:bg-slate-100"
                         />
                       </div>
                     ))}
@@ -698,10 +1517,11 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
                       <input
                         type="number"
                         step="any"
+                        disabled={!userCanCapture}
                         value={rec.meta ?? ''}
                         onChange={(e) => handleMetaChange(indicator.codigo, e.target.value)}
                         placeholder="Meta planificada"
-                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 disabled:bg-slate-100"
                       />
                     </div>
                   </div>
@@ -711,10 +1531,11 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
                 <div className="pt-1">
                   <input
                     type="text"
+                    disabled={!userCanCapture}
                     value={rec.observaciones || ''}
                     onChange={(e) => handleObservacionesChange(indicator.codigo, e.target.value)}
                     placeholder="Observaciones técnicas, incidencias o justificación de variación respecto al corte anterior..."
-                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 disabled:bg-slate-100"
                   />
                 </div>
               </div>
@@ -722,6 +1543,7 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
           })
         )}
       </div>
+      )}
 
       {/* Bottom Sticky Action Bar */}
       <div className="sticky bottom-4 bg-slate-900 text-white p-4 rounded-xl shadow-2xl border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -731,10 +1553,16 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
           </div>
           <div>
             <div className="font-bold text-white">
-              Corte Semanal de {currentEnte.siglas} &bull; {completedCount} de {enteIndicators.length} cargados ({completionPercentage}%)
+              {activeFrequency === 'Mensual'
+                ? `Consolidado Mensual (solo lectura) de ${currentEnte.siglas} · ${currentMonthRef}`
+                : activeFrequency === 'Diaria'
+                  ? `Captura Diaria de ${currentEnte.siglas} · ${calendar?.fechaActual || 'hoy'} · ${completedCount} de ${enteIndicators.length} cargados (${completionPercentage}%)`
+                  : `Corte Semanal de ${currentEnte.siglas} · ${completedCount} de ${enteIndicators.length} cargados (${completionPercentage}%)`}
             </div>
             <div className="text-[11px] text-slate-400">
-              Validación continua bajo norma SCIC &bull; Firma criptográfica SHA-256
+              {activeFrequency === 'Mensual'
+                ? 'Valores derivados de fuentes aprobadas · Solo lectura · No editable'
+                : 'Validación continua bajo norma SCIC · Flujo RACI con aprobación del coordinador'}
             </div>
           </div>
         </div>
@@ -749,22 +1577,28 @@ export const EnteCaptureModule: React.FC<EnteCaptureModuleProps> = ({
             <span>Plantilla Excel</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => handleSaveEnteData(false)}
-            className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
-          >
-            Guardar Borrador
-          </button>
+          {activeFrequency !== 'Mensual' && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleSaveEnteData(false)}
+                disabled={saveDisabled}
+                className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 border border-slate-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Guardar Borrador
+              </button>
 
-          <button
-            type="button"
-            onClick={() => handleSaveEnteData(true)}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold shadow-md transition-colors cursor-pointer flex items-center gap-1.5"
-          >
-            <Send className="w-3.5 h-3.5" />
-            <span>Refrendar y Enviar (RACI)</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => handleSaveEnteData(true)}
+                disabled={saveDisabled}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-xs font-bold shadow-md transition-colors cursor-pointer flex items-center gap-1.5"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>{activeFrequency === 'Diaria' ? 'Enviar diaria (RACI)' : 'Refrendar y Enviar (RACI)'}</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 

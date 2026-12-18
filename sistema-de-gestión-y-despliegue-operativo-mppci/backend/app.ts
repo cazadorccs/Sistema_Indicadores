@@ -5,10 +5,11 @@ import { notificationsRouter } from './routes/notifications.routes';
 import { alertsRouter } from './routes/alerts.routes';
 import { dashboardsRouter } from './routes/dashboards.routes';
 import { capturaRouter } from './routes/captura.routes';
+import { consolidadosRouter } from './routes/consolidados.routes';
 import { authRouter } from './routes/auth.routes';
 import { auditRouter } from './routes/audit.routes';
 import { cortesRouter } from './routes/cortes.routes';
-import { authenticateToken, csrfProtection, requireRoles } from './middleware/authMiddleware';
+import { authenticateToken, csrfProtection } from './middleware/authMiddleware';
 import { SqliteStore } from './db/sqliteStore';
 import { env } from './config/env';
 
@@ -77,48 +78,26 @@ app.use((req, res, next) => {
 // protegido de /api no intercepte rutas públicas como /api/v1/health.
 app.use('/api/v1', healthRouter);
 app.use('/api/v1', authRouter);
-app.use(
-  '/api/v1',
-  authenticateToken,
-  csrfProtection,
-  requireRoles('AUDITOR_CONTRALOR', 'MINISTRO', 'SUPER_ADMIN'),
-  auditRouter
-);
-app.use(
-  '/api/v1',
-  authenticateToken,
-  csrfProtection,
-  requireRoles('DIRECTOR_GENERAL', 'SUPER_ADMIN'),
-  cortesRouter
-);
+app.use('/api/v1', authenticateToken, csrfProtection, auditRouter);
+app.use('/api/v1', authenticateToken, csrfProtection, cortesRouter);
 app.use('/api/v1', authenticateToken, csrfProtection, notificationsRouter);
 app.use('/api/v1', authenticateToken, csrfProtection, alertsRouter);
 app.use('/api/v1', authenticateToken, csrfProtection, dashboardsRouter);
 app.use('/api/v1', authenticateToken, csrfProtection, capturaRouter);
+app.use('/api/v1', authenticateToken, csrfProtection, consolidadosRouter);
 
 // Aliases sin versión: salud, login, formalización y recuperación controlada.
 app.use('/api', healthRouter);
 app.use('/api', authRouter);
 
 // Rutas operativas sin versión: exigen sesión válida.
-app.use(
-  '/api',
-  authenticateToken,
-  csrfProtection,
-  requireRoles('AUDITOR_CONTRALOR', 'MINISTRO', 'SUPER_ADMIN'),
-  auditRouter
-);
-app.use(
-  '/api',
-  authenticateToken,
-  csrfProtection,
-  requireRoles('DIRECTOR_GENERAL', 'SUPER_ADMIN'),
-  cortesRouter
-);
+app.use('/api', authenticateToken, csrfProtection, auditRouter);
+app.use('/api', authenticateToken, csrfProtection, cortesRouter);
 app.use('/api', authenticateToken, csrfProtection, notificationsRouter);
 app.use('/api', authenticateToken, csrfProtection, alertsRouter);
 app.use('/api', authenticateToken, csrfProtection, dashboardsRouter);
 app.use('/api', authenticateToken, csrfProtection, capturaRouter);
+app.use('/api', authenticateToken, csrfProtection, consolidadosRouter);
 
 // Inicialización de seguridad: semillas y migración controlada.
 SqliteStore.seedUsuariosIfEmpty();

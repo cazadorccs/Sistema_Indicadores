@@ -153,3 +153,69 @@ La Fase 0 implementó los siguientes controles:
 - Límites: 30/min para el catálogo de entes y 5/min para el envío de solicitudes.
 - Los endpoints administrativos exigen `SUPER_ADMIN` y CSRF.
 - Una solicitud aprobada no equivale a identidad verificada: la aprobación debe basarse en la nómina y en canales institucionales.
+
+## 9. Estructura RACI Multi-Usuario por Ente y Carga Definitiva
+
+Además del `rol_sistema`, cada usuario recibe asignaciones RACI por ente en
+`usuario_asignaciones_ente`. Un mismo ente puede tener varias personas con
+responsabilidades distintas y un usuario puede tener roles diferentes en entes
+diferentes.
+
+| Rol de ente | RACI | Captura | Envía | Revisa/Aprueba | Consulta | Fiscaliza |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| `OPERADOR_ENTE` | R | ✅ | ✅ | ❌ | ✅ | ❌ |
+| `COORDINADOR_INDICADORES_ENTE` | C/A | ❌ | ❌ | ✅ | ✅ | ✅ |
+| `AUTORIDAD_ENTE` | I | ❌ | ❌ | ❌ | ✅ | ❌ |
+| `AUDITOR_ENTE` | C/I | ❌ | ❌ | ❌ | ✅ | ✅ |
+
+- La asignación y revocación por ente solo la realiza `SUPER_ADMIN` mediante
+  `/api/v1/admin/ente-assignments*` (CSRF obligatorio en mutaciones) y queda en
+  `audit_events` (`ENTE_ROLE_ASSIGNED`, `ENTE_ROLE_REVOKED`).
+- **Separación de funciones:** el usuario que registró o envió una captura no
+  puede revisarla ni aprobarla aunque también sea coordinador del ente. La
+  decisión se valida en servidor con HTTP `403`.
+- **Estados de captura:** `BORRADOR` → `EN_REVISION` → `OBSERVADO` /
+  `CORREGIDO` → `EN_REVISION` → `APROBADO`. Solo `APROBADO` constituye la carga
+  definitiva de indicadores del ente.
+- **Inmutabilidad:** triggers SQLite impiden `UPDATE`/`DELETE` de capturas
+  `APROBADO`, edición de `payload_json`/`audit_hash`/indicadores en
+  `EN_REVISION` y modificaciones al historial `captura_historial_estados`.
+- El historial de estados y cada transición se registran en `audit_events`
+  (`CAPTURA_ENVIADA_REVISION`, `CAPTURA_OBSERVADA`, `CAPTURA_APROBADA`).
+- `POST /api/v1/cortes/cerrar` exige que todas las capturas del corte estén
+  `APROBADO`; de lo contrario responde `409`.
+- Los roles históricos se traducen en la migración `006`: `SALA_OPERATIVA_ENTE`
+  → `OPERADOR_ENTE`, `DIRECTOR_GENERAL` → `COORDINADOR_INDICADORES_ENTE` y
+  `ANALISTA_ESTADISTICA` → `AUDITOR_ENTE`. Una vez registradas asignaciones,
+  una revocación explícita no se revierte automáticamente.
+- Límite explícito: la aprobación es atribución de sesión, no firma digital
+  PKI; ver `docs/adr/ADR-0012-estructura-raci-multi-usuario-por-ente.md`.
+
+## 10. Periodicidad Diaria, Semanal y Consolidado Mensual
+
+- **Calendario institucional:** zona `America/Caracas` (UTC-4), validado en
+  servidor (`backend/services/periodCalendarService.ts`).
+  - `DIARIA`: solo la fecha en curso hasta las 23:59.
+  - `SEMANAL`: únicamente los viernes hasta las 23:59.
+  - `MENSUAL_DIRECTA`: únicamente el último viernes del mes hasta las 23:59.
+- Las ventanas se verifican antes de capturar; fechas futuras o fuera de
+  ventana responden `403` (`FUERA_DE_VENTANA`, `FECHA_FUTURA`). La UI no es la
+  única barrera.
+- **Capturas periódicas:** `registros_captura_periodica` y
+  `valores_indicador_periodica` replican el flujo RACI y los triggers de
+  inmutabilidad de las capturas semanales. La separación de funciones
+  (capturador ≠ revisor) se mantiene para diarias y mensuales directas.
+- **Consolidado mensual:** es de solo lectura. Se construye únicamente con
+  capturas `APROBADO` (semanales, diarias y mensual directa) y registra sus
+  fuentes y hashes en `consolidado_fuentes`. Los datos faltantes generan
+  advertencias sin bloquear la generación.
+- **Generación y aprobación:** exigen `COORDINADOR_INDICADORES_ENTE` del ente
+  (o `SUPER_ADMIN`/`VICEMINISTRO`) y quedan en `audit_events`
+  (`CONSOLIDADO_MENSUAL_GENERADO`, `CONSOLIDADO_MENSUAL_APROBADO`). Una
+  instantánea `APROBADO` no puede regenerarse ni modificarse (trigger SQLite).
+- **Trazabilidad:** cada indicador del consolidado expone método de agregación
+  (`PROMEDIO`, `SUMA`, `ULTIMO_VALOR`, `DIRECTO`, etc.), fórmula oficial y
+  muestras con hash de la captura fuente.
+- Límite explícito: no existe firma PKI del consolidado; la inmutabilidad es de
+  aplicación y triggers SQLite. Ver
+  `docs/adr/ADR-0013-periodicidad-diaria-semanal-y-consolidado-mensual.md`.

@@ -224,12 +224,43 @@ erDiagram
         TEXT id PK "ID Compuesto: CAP-YYYY-WSS-ENTE"
         INTEGER corte_id FK "Referencia a cortes_semanales(id)"
         TEXT ente_id "Siglas del ente informante"
-        TEXT usuario_id "Usuario responsable de la captura"
+        TEXT usuario_id "Operador que registró o corrigió el borrador"
         TEXT idempotency_key UK "Llave criptográfica de idempotencia"
         TEXT audit_hash "Hash SHA-256 de los datos de planilla"
         TEXT payload_json "Estructura completa de captura en JSON"
+        TEXT estado "BORRADOR, EN_REVISION, OBSERVADO, CORREGIDO, APROBADO"
+        TEXT enviado_por "Operador que envió a revisión"
+        TEXT enviado_at "Marca de tiempo de envío a revisión"
+        TEXT revisado_por "Coordinador que revisó"
+        TEXT revisado_at "Marca de tiempo de revisión"
+        TEXT observaciones "Motivo de observación del coordinador"
+        TEXT aprobado_por "Coordinador que aprobó la carga definitiva"
+        TEXT aprobado_at "Marca de tiempo de aprobación"
+        INTEGER version "Contador de versiones del borrador"
         TEXT created_at "Fecha y hora de radicación"
         TEXT updated_at "Fecha y hora de actualización"
+    }
+
+    usuario_asignaciones_ente {
+        INTEGER id PK "Autoincremental de asignación"
+        TEXT usuario_id FK "Referencia a usuarios_institucionales(id)"
+        TEXT ente_id "Siglas del ente adscrito"
+        TEXT rol_ente "OPERADOR_ENTE, COORDINADOR_INDICADORES_ENTE, AUTORIDAD_ENTE, AUDITOR_ENTE"
+        INTEGER activo "1 vigente, 0 revocada"
+        TEXT asignado_por "Super Admin que asignó el rol"
+        TEXT created_at "Fecha de asignación"
+        TEXT updated_at "Última actualización"
+    }
+
+    captura_historial_estados {
+        INTEGER id PK "Autoincremental inmutable"
+        TEXT captura_id "Referencia lógica a registros_captura(id)"
+        TEXT estado_anterior "Estado previo (NULL en creación)"
+        TEXT estado_nuevo "Estado resultante"
+        TEXT actor_id "Usuario que ejecutó la transición"
+        TEXT actor_role "Rol de sistema del actor"
+        TEXT comentario "Motivo o nota de la transición"
+        TEXT created_at "Marca de tiempo de la transición"
     }
 
     valores_indicador {
@@ -275,10 +306,59 @@ erDiagram
         TEXT updated_at "Última sincronización persistente"
     }
 
+    periodos_captura {
+        TEXT id PK "DIARIA-AAAA-MM-DD, SEMANAL-AAAA-WSS, MENSUAL-AAAA-MM"
+        TEXT tipo "DIARIA, SEMANAL, MENSUAL_DIRECTA"
+        TEXT fecha_referencia "Fecha ISO o mes de referencia"
+        TEXT periodo_desde "Inicio de la ventana"
+        TEXT periodo_hasta "Fin de la ventana"
+        TEXT fecha_limite "Límite institucional (23:59 VET)"
+    }
+
+    registros_captura_periodica {
+        TEXT id PK "CAP-DIARIA-... o CAP-MENSUAL-..."
+        TEXT tipo_periodo "DIARIA o MENSUAL_DIRECTA"
+        TEXT periodo_id "Referencia a periodos_captura(id)"
+        TEXT ente_id "Siglas del ente"
+        TEXT fecha_referencia "AAAA-MM-DD o AAAA-MM"
+        TEXT usuario_id "Operador que capturó"
+        TEXT estado "BORRADOR, EN_REVISION, OBSERVADO, CORREGIDO, APROBADO"
+        TEXT audit_hash "SHA-256 del payload"
+        TEXT payload_json "Datos de la captura"
+        TEXT aprobado_por "Coordinador que aprobó"
+        TEXT aprobado_at "Marca de tiempo de aprobación"
+    }
+
+    consolidados_mensuales {
+        TEXT id PK "CONS-AAAA-MM-ENTE"
+        TEXT ente_id "Ente adscrito"
+        INTEGER ano "Año del consolidado"
+        INTEGER mes "Mes 1-12"
+        TEXT estado "GENERADO o APROBADO"
+        TEXT formula_version "CONS-MENSUAL-V1"
+        TEXT payload_json "Items consolidados y métodos"
+        TEXT advertencias_json "Advertencias por datos faltantes"
+        TEXT hash_sha256 "Hash determinista del consolidado"
+        TEXT aprobado_por "Coordinador que aprobó"
+        TEXT aprobado_at "Marca de tiempo de aprobación"
+    }
+
+    consolidado_fuentes {
+        INTEGER id PK "Autoincremental"
+        TEXT consolidado_id "Referencia a consolidados_mensuales(id)"
+        TEXT tipo_fuente "SEMANAL, DIARIA, MENSUAL_DIRECTA"
+        TEXT captura_id "Captura aprobada utilizada"
+        TEXT hash_captura "Hash de la captura fuente"
+    }
+
     %% Relaciones entre Entidades
     cortes_semanales ||--o{ registros_captura : "agrupa capturas semanales"
     registros_captura ||--|{ valores_indicador : "desglosa indicadores calculados"
     usuarios_institucionales ||--o{ registros_captura : "radica captura oficial"
+    usuarios_institucionales ||--o{ usuario_asignaciones_ente : "posee roles RACI por ente"
+    registros_captura ||--o{ captura_historial_estados : "registra transiciones inmutables"
+    periodos_captura ||--o{ registros_captura_periodica : "habilita periodos diarios/mensuales"
+    consolidados_mensuales ||--o{ consolidado_fuentes : "documenta fuentes aprobadas"
     cortes_semanales ||--o| sellos_criptograficos : "inmuta mediante sello ministerial"
 ```
 
@@ -501,6 +581,60 @@ sequenceDiagram
     SQLite-->>CapAPI: Sello guardado exitosamente
     CapAPI-->>UI: Retorna Sello Criptográfico Oficial con Merkle Root
     UI->>Ministro: Visualización de Sello SHA-256 y Certificado de No-Repudio
+```
+
+#### 3.2.4 Secuencia: Flujo RACI Multi-Usuario por Ente y Carga Definitiva
+Un ente tiene simultáneamente operador (R), coordinador (C/A), máxima autoridad del ente (I) y auditor (C/I). La captura solo se vuelve definitiva con la aprobación de un coordinador distinto del autor.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Operador as OPERADOR_ENTE (USR-004)
+    actor Coordinador as COORDINADOR_INDICADORES_ENTE (USR-005)
+    actor Autoridad as AUTORIDAD_ENTE (USR-006)
+    participant UI as DataCaptureModule + CapturaWorkflowPanel
+    participant CapAPI as captura.routes.ts
+    participant RoleSvc as enteRoleService.ts
+    participant Store as sqliteStore.ts
+    participant DB as SQLite (WAL)
+
+    Operador->>UI: Captura indicadores y guarda borrador
+    UI->>CapAPI: POST /api/v1/captura/guardar
+    CapAPI->>RoleSvc: canCaptureEnte(USR-004, ENTE)
+    RoleSvc-->>CapAPI: OPERADOR_ENTE autorizado
+    CapAPI->>Store: saveCapturaSemanal(...)
+    Store->>DB: INSERT registros_captura (estado='BORRADOR', version=1)
+    Store->>DB: INSERT captura_historial_estados (BORRADOR)
+    CapAPI-->>UI: 200 { estado: 'BORRADOR' }
+
+    Operador->>UI: Enviar a revisión
+    UI->>CapAPI: POST /api/v1/captura/enviar { capturaId }
+    CapAPI->>RoleSvc: hasRoleInEnte(OPERADOR_ENTE)
+    CapAPI->>Store: enviarCapturaARevision(...)
+    Store->>DB: UPDATE estado='EN_REVISION' (bloquea edición y valores)
+    CapAPI-->>UI: 200 { estado: 'EN_REVISION' }
+
+    Coordinador->>UI: Revisa bandeja y decide APROBAR u OBSERVAR
+    UI->>CapAPI: POST /api/v1/captura/revisar { capturaId, decision, comentario }
+    CapAPI->>RoleSvc: canReviewEnte(USR-005, ENTE)
+    CapAPI->>Store: revisarCaptura(...)
+    Store->>Store: Verifica revisor != autor (separación de funciones)
+    alt Decide OBSERVAR
+        Store->>DB: UPDATE estado='OBSERVADO' + observaciones
+        Store->>DB: INSERT historial (OBSERVADO)
+        CapAPI-->>UI: 200 { estado: 'OBSERVADO' }
+        Operador->>CapAPI: Guarda corrección -> estado 'CORREGIDO' y reenvía
+    else Decide APROBAR
+        Store->>DB: UPDATE estado='APROBADO', aprobado_por, aprobado_at
+        Store->>DB: INSERT historial (APROBADO)
+        Note over DB: Triggers impiden UPDATE/DELETE de la captura aprobada
+        CapAPI-->>UI: 200 { estado: 'APROBADO' } (carga definitiva)
+    end
+
+    Autoridad->>UI: Consulta estado e historial de su ente
+    UI->>CapAPI: GET /api/v1/captura/estado?enteId=...
+    CapAPI->>RoleSvc: canReadEnteWorkflow(...)
+    CapAPI-->>UI: captura + historial + permisos (solo lectura)
 ```
 
 ---

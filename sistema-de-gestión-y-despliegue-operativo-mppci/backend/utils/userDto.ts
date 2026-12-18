@@ -1,4 +1,5 @@
 import type { UserAccount } from '../../src/types';
+import { EnteRoleService } from '../services/enteRoleService';
 
 /**
  * Proyección pública de un usuario institucional.
@@ -36,6 +37,7 @@ export function toPublicUser(row: any): PublicUser {
     fotoPerfilUrl: row.foto_perfil_url ?? row.fotoPerfilUrl,
     boundDeviceId: row.bound_device_id ?? row.boundDeviceId,
     boundDeviceNombre: row.bound_device_nombre ?? row.boundDeviceNombre,
-    fechaEnrolamiento: row.fecha_enrolamiento ?? row.fechaEnrolamiento
+    fechaEnrolamiento: row.fecha_enrolamiento ?? row.fechaEnrolamiento,
+    asignacionesEnte: EnteRoleService.getUserAssignments(row.id)
   };
 }

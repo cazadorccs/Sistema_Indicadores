@@ -20,16 +20,31 @@
 
 ---
 
-## 2. Variables de Control Estándar en la Captura Semanal
+## 2. Variables de Control Estándar y Periodicidad de Captura
 
 | Campo | Tipo de Dato | Requerido | Descripción |
 | :--- | :--- | :--- | :--- |
-| `semanaEpidemiologica` | Entero (1..53) | Sí | Semana del calendario oficial epidemiológico / administrativo. |
-| `fechaReporte` | Fecha ISO-8601 | Sí | Fecha de emisión formal del corte semanal. |
+| `semanaEpidemiologica` | Entero (1..53) | Sí (Semanal) | Semana del calendario oficial epidemiológico / administrativo. |
+| `fechaReferencia` | Fecha ISO / AAAA-MM | Sí (Diaria/Mensual) | Día de la captura diaria (`AAAA-MM-DD`) o mes de la captura mensual directa (`AAAA-MM`). |
+| `fechaReporte` | Fecha ISO-8601 | Sí | Fecha de emisión formal del corte. |
 | `enteAdscrito` | Texto (Enum) | Sí | Sigla oficial del Ente emisor (VTV, REDTV, CONATEL, etc.). |
 | `responsableCarga` | Texto | Sí | Nombre y cargo del funcionario que valida la captura técnica. |
-| `estadoCorte` | Enum | Sí | `BORRADOR`, `CONSOLIDADO`, `REFRENDADO`. |
+| `estadoCorte` | Enum | Sí | `BORRADOR`, `EN_REVISION`, `OBSERVADO`, `CORREGIDO`, `APROBADO`. |
 | `idempotencyKey` | Hash / UUID | Sí | Token único para evitar sobreescritura accidental. |
+
+### 2.1 Ventanas de Captura por Periodicidad
+
+| Periodicidad | Ventana (America/Caracas) | Persistencia | Aprobación |
+| :--- | :--- | :--- | :--- |
+| **Diaria** | Todos los días, solo la fecha en curso, hasta 23:59 | `registros_captura_periodica` | RACI ente (operador captura / coordinador aprueba) |
+| **Semanal** | Únicamente los viernes hasta 23:59 | `registros_captura` + `cortes_semanales` | RACI ente y cierre de corte |
+| **Mensual directa** | Último viernes del mes hasta 23:59 | `registros_captura_periodica` | RACI ente |
+| **Mensual consolidada** | Último viernes del mes; vista derivada de solo lectura | `consolidados_mensuales` + `consolidado_fuentes` | Coordinador del ente genera/aprueba instantánea |
+
+Los métodos de consolidación mensual son `PROMEDIO`, `SUMA`, `ULTIMO_VALOR`,
+`MAXIMO`, `MINIMO` y `DIRECTO` (indicadores de captura mensual directa). El
+consolidado se genera aunque falten fuentes, registrando advertencias por
+semanas o días sin captura aprobada y por indicadores sin datos.
 
 ---
 

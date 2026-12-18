@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
-import { db, withTransaction } from './database';
+import { db, withTransaction, backfillLegacyEnteAssignments } from './database';
 import { AuditService } from '../services/auditService';
+import { EnteRoleService, EnteRole } from '../services/enteRoleService';
 import { ImpactAlertIncident } from '../../src/types/alertsImpactTypes';
 import { INITIAL_USERS } from '../../src/data/usersData';
 import { PasswordCryptoService } from '../services/passwordService';
@@ -481,8 +482,26 @@ export class SqliteStore {
       actorRole?: string;
       sessionId?: string;
     };
-  }): { success: boolean; message: string; id: string; duplicado?: boolean } {
+  }): {
+    success: boolean;
+    message: string;
+    id: string;
+    duplicado?: boolean;
+    actualizado?: boolean;
+    estado?: string;
+  } {
     const { semana, ano, enteId, usuarioId, idempotencyKey, auditHash, payload, indicadores } = params;
+
+    const insertarIndicadores = (capturaId: string) => {
+      if (!indicadores || indicadores.length === 0) return;
+      const stmtInd = db.prepare(`
+        INSERT INTO valores_indicador (captura_id, codigo_indicador, valor_calculado, variables_json, estatus_evaluacion)
+        VALUES (?, ?, ?, ?, ?)
+      `);
+      for (const ind of indicadores) {
+        stmtInd.run(capturaId, ind.codigo, ind.valor, JSON.stringify(ind.variables || {}), ind.estatus);
+      }
+    };
 
     return withTransaction(() => {
       // 1. Asegurar o crear el corte semanal
@@ -503,23 +522,109 @@ export class SqliteStore {
       const capturaId = `CAP-${ano}-W${String(semana).padStart(2, '0')}-${enteId}`;
       const payloadJson = JSON.stringify(payload);
 
-      try {
-        const stmtCaptura = db.prepare(`
-          INSERT INTO registros_captura (id, corte_id, ente_id, usuario_id, idempotency_key, audit_hash, payload_json)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
-        `);
-        stmtCaptura.run(capturaId, corte.id, enteId, usuarioId, idempotencyKey, auditHash, payloadJson);
+      // 2. Si ya existe captura para el ente en el corte, aplicar reglas del flujo RACI.
+      const existing = db.prepare(`
+        SELECT id, estado, version, audit_hash
+        FROM registros_captura
+        WHERE corte_id = ? AND ente_id = ?
+      `).get(corte.id, enteId) as
+        | { id: string; estado: string; version: number; audit_hash: string }
+        | undefined;
 
-        // Guardar indicadores desglosados si vienen provistos
-        if (indicadores && indicadores.length > 0) {
-          const stmtInd = db.prepare(`
-            INSERT INTO valores_indicador (captura_id, codigo_indicador, valor_calculado, variables_json, estatus_evaluacion)
-            VALUES (?, ?, ?, ?, ?)
-          `);
-          for (const ind of indicadores) {
-            stmtInd.run(capturaId, ind.codigo, ind.valor, JSON.stringify(ind.variables || {}), ind.estatus);
-          }
+      if (existing) {
+        if (existing.estado === 'EN_REVISION') {
+          return {
+            success: false,
+            id: existing.id,
+            estado: existing.estado,
+            message: 'La captura se encuentra EN_REVISION y no admite edición hasta que el coordinador la observe o apruebe.'
+          };
         }
+        if (existing.estado === 'APROBADO') {
+          return {
+            success: false,
+            id: existing.id,
+            estado: existing.estado,
+            message: 'La captura ya fue APROBADA y cargada definitivamente. No admite modificaciones.'
+          };
+        }
+
+        if (existing.audit_hash === auditHash) {
+          return {
+            success: true,
+            duplicado: true,
+            estado: existing.estado,
+            message: `Idempotencia activada: La captura para ${enteId} en semana ${semana}/${ano} ya se encuentra registrada inmutablemente.`,
+            id: existing.id
+          };
+        }
+
+        const nextEstado = existing.estado === 'OBSERVADO' ? 'CORREGIDO' : existing.estado;
+
+        db.prepare(`
+          UPDATE registros_captura
+          SET usuario_id = ?,
+              idempotency_key = ?,
+              audit_hash = ?,
+              payload_json = ?,
+              estado = ?,
+              version = version + 1,
+              updated_at = datetime('now')
+          WHERE id = ?
+        `).run(usuarioId, idempotencyKey, auditHash, payloadJson, nextEstado, existing.id);
+
+        db.prepare('DELETE FROM valores_indicador WHERE captura_id = ?').run(existing.id);
+        insertarIndicadores(existing.id);
+
+        this.logCapturaHistory({
+          capturaId: existing.id,
+          estadoAnterior: existing.estado,
+          estadoNuevo: nextEstado,
+          actorId: usuarioId,
+          actorRole: params.auditContext?.actorRole,
+          comentario: existing.estado === 'OBSERVADO'
+            ? 'Captura corregida tras observación del coordinador.'
+            : 'Borrador actualizado por el operador del ente.'
+        });
+
+        AuditService.logEvent({
+          eventType: 'CAPTURA_ACTUALIZADA',
+          actorId: usuarioId,
+          actorRole: params.auditContext?.actorRole,
+          sessionId: params.auditContext?.sessionId,
+          entityType: 'registro_captura',
+          entityId: existing.id,
+          result: 'SUCCESS',
+          details: { semana, ano, enteId, version: existing.version + 1, estado: nextEstado }
+        });
+
+        return {
+          success: true,
+          duplicado: false,
+          actualizado: true,
+          estado: nextEstado,
+          message: `Captura ${existing.id} actualizada correctamente (${nextEstado}).`,
+          id: existing.id
+        };
+      }
+
+      // 3. Primera carga: nace como BORRADOR y requiere aprobación posterior.
+      try {
+        db.prepare(`
+          INSERT INTO registros_captura (id, corte_id, ente_id, usuario_id, idempotency_key, audit_hash, payload_json, estado)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 'BORRADOR')
+        `).run(capturaId, corte.id, enteId, usuarioId, idempotencyKey, auditHash, payloadJson);
+
+        insertarIndicadores(capturaId);
+
+        this.logCapturaHistory({
+          capturaId,
+          estadoAnterior: null,
+          estadoNuevo: 'BORRADOR',
+          actorId: usuarioId,
+          actorRole: params.auditContext?.actorRole,
+          comentario: 'Borrador creado por el operador del ente.'
+        });
 
         AuditService.logEvent({
           eventType: 'CAPTURA_REGISTRADA',
@@ -529,16 +634,17 @@ export class SqliteStore {
           entityType: 'registro_captura',
           entityId: capturaId,
           result: 'SUCCESS',
-          details: { semana, ano, enteId, indicadores: indicadores?.length || 0 }
+          details: { semana, ano, enteId, indicadores: indicadores?.length || 0, estado: 'BORRADOR' }
         });
 
         return {
           success: true,
-          message: `Captura ${capturaId} registrada exitosamente bajo corte N° ${semana}/${ano}.`,
+          estado: 'BORRADOR',
+          message: `Captura ${capturaId} registrada como BORRADOR bajo corte N° ${semana}/${ano}.`,
           id: capturaId
         };
       } catch (err: any) {
-        // Manejo de idempotencia matemática
+        // Manejo de idempotencia matemática ante concurrencia
         if (err.message && err.message.includes('UNIQUE constraint failed')) {
           return {
             success: true,
@@ -549,6 +655,851 @@ export class SqliteStore {
         }
         throw err;
       }
+    });
+  }
+
+  // =========================================================================
+  // FLUJO RACI DE APROBACIÓN DE CAPTURAS POR ENTE
+  // =========================================================================
+
+  private static mapCapturaRow(r: any) {
+    if (!r) return null;
+    let payload: any = null;
+    try {
+      payload = r.payload_json ? JSON.parse(r.payload_json) : null;
+    } catch {
+      payload = null;
+    }
+    return {
+      id: r.id as string,
+      corteId: r.corte_id as number,
+      enteId: r.ente_id as string,
+      usuarioId: r.usuario_id as string,
+      auditHash: r.audit_hash as string,
+      payload,
+      estado: (r.estado || 'BORRADOR') as string,
+      version: Number(r.version || 1),
+      enviadoPor: (r.enviado_por || null) as string | null,
+      enviadoAt: (r.enviado_at || null) as string | null,
+      revisadoPor: (r.revisado_por || null) as string | null,
+      revisadoAt: (r.revisado_at || null) as string | null,
+      observaciones: (r.observaciones || null) as string | null,
+      aprobadoPor: (r.aprobado_por || null) as string | null,
+      aprobadoAt: (r.aprobado_at || null) as string | null,
+      createdAt: r.created_at as string,
+      updatedAt: r.updated_at as string,
+      semana: r.semana !== undefined ? Number(r.semana) : undefined,
+      ano: r.ano !== undefined ? Number(r.ano) : undefined,
+      corteEstado: (r.corte_estado || null) as string | null
+    };
+  }
+
+  private static logCapturaHistory(params: {
+    capturaId: string;
+    estadoAnterior: string | null;
+    estadoNuevo: string;
+    actorId: string;
+    actorRole?: string | null;
+    comentario?: string | null;
+  }): void {
+    db.prepare(`
+      INSERT INTO captura_historial_estados
+        (captura_id, estado_anterior, estado_nuevo, actor_id, actor_role, comentario, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      params.capturaId,
+      params.estadoAnterior,
+      params.estadoNuevo,
+      params.actorId,
+      params.actorRole || null,
+      params.comentario || null,
+      new Date().toISOString()
+    );
+  }
+
+  static getCapturaById(capturaId: string) {
+    const row = db.prepare(`
+      SELECT rc.*, cs.semana, cs.ano, cs.estado AS corte_estado
+      FROM registros_captura rc
+      JOIN cortes_semanales cs ON cs.id = rc.corte_id
+      WHERE rc.id = ?
+    `).get(capturaId);
+    return this.mapCapturaRow(row);
+  }
+
+  static getCapturaDeCorte(enteId: string, semana: number, ano: number) {
+    const row = db.prepare(`
+      SELECT rc.*, cs.semana, cs.ano, cs.estado AS corte_estado
+      FROM registros_captura rc
+      JOIN cortes_semanales cs ON cs.id = rc.corte_id
+      WHERE rc.ente_id = ? AND cs.semana = ? AND cs.ano = ?
+    `).get(enteId, semana, ano);
+    return this.mapCapturaRow(row);
+  }
+
+  static getCapturas(filtros: { enteId?: string; estado?: string; semana?: number; ano?: number } = {}) {
+    const where: string[] = [];
+    const values: any[] = [];
+
+    if (filtros.enteId) {
+      where.push('rc.ente_id = ?');
+      values.push(filtros.enteId);
+    }
+    if (filtros.estado) {
+      where.push('rc.estado = ?');
+      values.push(filtros.estado);
+    }
+    if (filtros.semana !== undefined) {
+      where.push('cs.semana = ?');
+      values.push(filtros.semana);
+    }
+    if (filtros.ano !== undefined) {
+      where.push('cs.ano = ?');
+      values.push(filtros.ano);
+    }
+
+    const sql = `
+      SELECT rc.*, cs.semana, cs.ano, cs.estado AS corte_estado
+      FROM registros_captura rc
+      JOIN cortes_semanales cs ON cs.id = rc.corte_id
+      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+      ORDER BY cs.ano DESC, cs.semana DESC, rc.ente_id ASC
+    `;
+
+    return (db.prepare(sql).all(...values) as any[]).map(row => this.mapCapturaRow(row));
+  }
+
+  static getCapturaHistorial(capturaId: string): Array<{
+    id: number;
+    capturaId: string;
+    estadoAnterior: string | null;
+    estadoNuevo: string;
+    actorId: string;
+    actorRole: string | null;
+    comentario: string | null;
+    createdAt: string;
+  }> {
+    const rows = db.prepare(`
+      SELECT * FROM captura_historial_estados
+      WHERE captura_id = ?
+      ORDER BY id ASC
+    `).all(capturaId) as any[];
+
+    return rows.map(row => ({
+      id: row.id,
+      capturaId: row.captura_id,
+      estadoAnterior: row.estado_anterior,
+      estadoNuevo: row.estado_nuevo,
+      actorId: row.actor_id,
+      actorRole: row.actor_role,
+      comentario: row.comentario,
+      createdAt: row.created_at
+    }));
+  }
+
+  /**
+   * Envía una captura en borrador/corregida a revisión del coordinador del ente.
+   */
+  static enviarCapturaARevision(params: {
+    capturaId: string;
+    actorId: string;
+    actorRole?: string;
+    sessionId?: string;
+  }): { success: boolean; message: string; captura?: ReturnType<typeof SqliteStore.mapCapturaRow> } {
+    const { capturaId, actorId } = params;
+    return withTransaction(() => {
+      const captura = this.getCapturaById(capturaId);
+      if (!captura) {
+        return { success: false, message: 'La captura indicada no existe.' };
+      }
+      if (captura.corteEstado !== 'ABIERTO') {
+        return {
+          success: false,
+          message: `El corte ${captura.semana}/${captura.ano} no está ABIERTO (${captura.corteEstado}).`
+        };
+      }
+      if (!['BORRADOR', 'OBSERVADO', 'CORREGIDO'].includes(captura.estado)) {
+        return {
+          success: false,
+          message: `Solo se puede enviar a revisión una captura en BORRADOR, OBSERVADO o CORREGIDO (actual: ${captura.estado}).`
+        };
+      }
+      const enviadoAt = new Date().toISOString();
+      db.prepare(`
+        UPDATE registros_captura
+        SET estado = 'EN_REVISION',
+            enviado_por = ?,
+            enviado_at = ?,
+            version = version + 1,
+            updated_at = datetime('now')
+        WHERE id = ?
+      `).run(actorId, enviadoAt, capturaId);
+
+      this.logCapturaHistory({
+        capturaId,
+        estadoAnterior: captura.estado,
+        estadoNuevo: 'EN_REVISION',
+        actorId,
+        actorRole: params.actorRole,
+        comentario: captura.estado === 'OBSERVADO'
+          ? 'Captura reenviada a revisión tras observación.'
+          : 'Captura enviada a revisión institucional.'
+      });
+
+      AuditService.logEvent({
+        eventType: 'CAPTURA_ENVIADA_REVISION',
+        actorId,
+        actorRole: params.actorRole,
+        sessionId: params.sessionId,
+        entityType: 'registro_captura',
+        entityId: capturaId,
+        result: 'SUCCESS',
+        details: { enteId: captura.enteId, semana: captura.semana, ano: captura.ano }
+      });
+
+      return {
+        success: true,
+        message: `Captura ${capturaId} enviada a revisión del coordinador del ente ${captura.enteId}.`,
+        captura: this.getCapturaById(capturaId)
+      };
+    });
+  }
+
+  /**
+   * Decisión del coordinador: APROBAR (carga definitiva inmutable) u OBSERVAR.
+   */
+  static revisarCaptura(params: {
+    capturaId: string;
+    revisorId: string;
+    revisorRole?: string;
+    sessionId?: string;
+    decision: 'APROBAR' | 'OBSERVAR';
+    comentario?: string;
+  }): { success: boolean; message: string; captura?: ReturnType<typeof SqliteStore.mapCapturaRow> } {
+    const { capturaId, revisorId, decision } = params;
+    const comentario = String(params.comentario || '').trim();
+
+    return withTransaction(() => {
+      const captura = this.getCapturaById(capturaId);
+      if (!captura) {
+        return { success: false, message: 'La captura indicada no existe.' };
+      }
+      if (captura.estado !== 'EN_REVISION') {
+        return {
+          success: false,
+          message: `Solo se puede revisar una captura EN_REVISION (actual: ${captura.estado}).`
+        };
+      }
+      if (captura.usuarioId === revisorId || captura.enviadoPor === revisorId) {
+        return {
+          success: false,
+          message: 'Separación de funciones: el operador que capturó o envió la captura no puede revisarla ni aprobarla.'
+        };
+      }
+      if (decision === 'OBSERVAR' && !comentario) {
+        return { success: false, message: 'Debe indicar el motivo de la observación.' };
+      }
+
+      const revisadoAt = new Date().toISOString();
+
+      if (decision === 'OBSERVAR') {
+        db.prepare(`
+          UPDATE registros_captura
+          SET estado = 'OBSERVADO',
+              revisado_por = ?,
+              revisado_at = ?,
+              observaciones = ?,
+              version = version + 1,
+              updated_at = datetime('now')
+          WHERE id = ?
+        `).run(revisorId, revisadoAt, comentario, capturaId);
+
+        this.logCapturaHistory({
+          capturaId,
+          estadoAnterior: captura.estado,
+          estadoNuevo: 'OBSERVADO',
+          actorId: revisorId,
+          actorRole: params.revisorRole,
+          comentario
+        });
+
+        AuditService.logEvent({
+          eventType: 'CAPTURA_OBSERVADA',
+          actorId: revisorId,
+          actorRole: params.revisorRole,
+          sessionId: params.sessionId,
+          entityType: 'registro_captura',
+          entityId: capturaId,
+          result: 'SUCCESS',
+          details: { enteId: captura.enteId, semana: captura.semana, ano: captura.ano, comentario }
+        });
+
+        return {
+          success: true,
+          message: `Captura ${capturaId} observada y devuelta al ente ${captura.enteId}.`,
+          captura: this.getCapturaById(capturaId)
+        };
+      }
+
+      db.prepare(`
+        UPDATE registros_captura
+        SET estado = 'APROBADO',
+            revisado_por = ?,
+            revisado_at = ?,
+            aprobado_por = ?,
+            aprobado_at = ?,
+            observaciones = ?,
+            version = version + 1,
+            updated_at = datetime('now')
+        WHERE id = ?
+      `).run(revisorId, revisadoAt, revisorId, revisadoAt, comentario || null, capturaId);
+
+      this.logCapturaHistory({
+        capturaId,
+        estadoAnterior: captura.estado,
+        estadoNuevo: 'APROBADO',
+        actorId: revisorId,
+        actorRole: params.revisorRole,
+        comentario: comentario || 'Aprobación de carga definitiva.'
+      });
+
+      AuditService.logEvent({
+        eventType: 'CAPTURA_APROBADA',
+        actorId: revisorId,
+        actorRole: params.revisorRole,
+        sessionId: params.sessionId,
+        entityType: 'registro_captura',
+        entityId: capturaId,
+        result: 'SUCCESS',
+        details: { enteId: captura.enteId, semana: captura.semana, ano: captura.ano }
+      });
+
+      return {
+        success: true,
+        message: `Captura ${capturaId} APROBADA y cargada definitivamente para el ente ${captura.enteId}.`,
+        captura: this.getCapturaById(capturaId)
+      };
+    });
+  }
+
+  // =========================================================================
+  // PERIODICIDAD DIARIA / MENSUAL DIRECTA
+  // =========================================================================
+
+  static ensurePeriodoCaptura(params: {
+    id?: string;
+    tipo: 'DIARIA' | 'SEMANAL' | 'MENSUAL_DIRECTA';
+    ano: number;
+    mes?: number | null;
+    semana?: number | null;
+    fechaReferencia: string;
+    periodoDesde: string;
+    periodoHasta: string;
+    fechaLimite: string;
+  }): string {
+    const id = params.id || `${params.tipo}-${params.fechaReferencia}`;
+    const now = new Date().toISOString();
+    db.prepare(`
+      INSERT INTO periodos_captura
+        (id, tipo, ano, mes, semana, fecha_referencia, periodo_desde, periodo_hasta, fecha_limite, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        periodo_desde = excluded.periodo_desde,
+        periodo_hasta = excluded.periodo_hasta,
+        fecha_limite = excluded.fecha_limite
+    `).run(
+      id,
+      params.tipo,
+      params.ano,
+      params.mes ?? null,
+      params.semana ?? null,
+      params.fechaReferencia,
+      params.periodoDesde,
+      params.periodoHasta,
+      params.fechaLimite,
+      now
+    );
+    return id;
+  }
+
+  private static mapCapturaPeriodicaRow(r: any) {
+    if (!r) return null;
+    let payload: any = null;
+    try {
+      payload = r.payload_json ? JSON.parse(r.payload_json) : null;
+    } catch {
+      payload = null;
+    }
+    const fechaReferencia = String(r.fecha_referencia || '');
+    return {
+      id: r.id as string,
+      tipoPeriodo: r.tipo_periodo as 'DIARIA' | 'MENSUAL_DIRECTA',
+      periodoId: r.periodo_id as string,
+      enteId: r.ente_id as string,
+      fechaReferencia,
+      periodoDesde: r.periodo_desde as string,
+      periodoHasta: r.periodo_hasta as string,
+      semana: undefined as number | undefined,
+      ano: Number(fechaReferencia.slice(0, 4)) || undefined,
+      mes: Number(fechaReferencia.slice(5, 7)) || undefined,
+      corteEstado: null as string | null,
+      usuarioId: r.usuario_id as string,
+      auditHash: r.audit_hash as string,
+      payload,
+      estado: (r.estado || 'BORRADOR') as string,
+      version: Number(r.version || 1),
+      enviadoPor: (r.enviado_por || null) as string | null,
+      enviadoAt: (r.enviado_at || null) as string | null,
+      revisadoPor: (r.revisado_por || null) as string | null,
+      revisadoAt: (r.revisado_at || null) as string | null,
+      observaciones: (r.observaciones || null) as string | null,
+      aprobadoPor: (r.aprobado_por || null) as string | null,
+      aprobadoAt: (r.aprobado_at || null) as string | null,
+      createdAt: r.created_at as string,
+      updatedAt: r.updated_at as string
+    };
+  }
+
+  static saveCapturaPeriodica(params: {
+    tipoPeriodo: 'DIARIA' | 'MENSUAL_DIRECTA';
+    periodoId: string;
+    enteId: string;
+    fechaReferencia: string;
+    periodoDesde: string;
+    periodoHasta: string;
+    usuarioId: string;
+    idempotencyKey: string;
+    auditHash: string;
+    payload: any;
+    indicadores?: Array<{ codigo: string; valor: number; variables: any; estatus: string }>;
+    auditContext?: { actorRole?: string; sessionId?: string };
+  }): {
+    success: boolean;
+    message: string;
+    id: string;
+    duplicado?: boolean;
+    actualizado?: boolean;
+    estado?: string;
+    tipoPeriodo?: string;
+  } {
+    const {
+      tipoPeriodo,
+      periodoId,
+      enteId,
+      fechaReferencia,
+      periodoDesde,
+      periodoHasta,
+      usuarioId,
+      idempotencyKey,
+      auditHash,
+      payload,
+      indicadores
+    } = params;
+
+    const capturaId = tipoPeriodo === 'DIARIA'
+      ? `CAP-DIARIA-${fechaReferencia}-${enteId}`
+      : `CAP-MENSUAL-${fechaReferencia}-${enteId}`;
+
+    const insertarIndicadores = (id: string) => {
+      if (!indicadores || indicadores.length === 0) return;
+      const stmt = db.prepare(`
+        INSERT INTO valores_indicador_periodica
+          (captura_id, codigo_indicador, valor_calculado, variables_json, estatus_evaluacion)
+        VALUES (?, ?, ?, ?, ?)
+      `);
+      for (const ind of indicadores) {
+        stmt.run(id, ind.codigo, ind.valor, JSON.stringify(ind.variables || {}), ind.estatus);
+      }
+    };
+
+    return withTransaction(() => {
+      const existing = db.prepare(`
+        SELECT id, estado, version, audit_hash
+        FROM registros_captura_periodica
+        WHERE tipo_periodo = ? AND fecha_referencia = ? AND ente_id = ?
+      `).get(tipoPeriodo, fechaReferencia, enteId) as
+        | { id: string; estado: string; version: number; audit_hash: string }
+        | undefined;
+
+      const payloadJson = JSON.stringify(payload);
+
+      if (existing) {
+        if (existing.estado === 'EN_REVISION') {
+          return {
+            success: false,
+            id: existing.id,
+            estado: existing.estado,
+            tipoPeriodo,
+            message: 'La captura periódica se encuentra EN_REVISION y no admite edición hasta la decisión del coordinador.'
+          };
+        }
+        if (existing.estado === 'APROBADO') {
+          return {
+            success: false,
+            id: existing.id,
+            estado: existing.estado,
+            tipoPeriodo,
+            message: 'La captura periódica ya fue APROBADA y cargada definitivamente. No admite modificaciones.'
+          };
+        }
+        if (existing.audit_hash === auditHash) {
+          return {
+            success: true,
+            duplicado: true,
+            estado: existing.estado,
+            tipoPeriodo,
+            message: `Idempotencia activada: la captura ${tipoPeriodo} de ${enteId} (${fechaReferencia}) ya está registrada.`,
+            id: existing.id
+          };
+        }
+
+        const nextEstado = existing.estado === 'OBSERVADO' ? 'CORREGIDO' : existing.estado;
+        db.prepare(`
+          UPDATE registros_captura_periodica
+          SET usuario_id = ?, idempotency_key = ?, audit_hash = ?, payload_json = ?,
+              estado = ?, version = version + 1, updated_at = ?
+          WHERE id = ?
+        `).run(usuarioId, idempotencyKey, auditHash, payloadJson, nextEstado, new Date().toISOString(), existing.id);
+
+        db.prepare('DELETE FROM valores_indicador_periodica WHERE captura_id = ?').run(existing.id);
+        insertarIndicadores(existing.id);
+
+        this.logCapturaHistory({
+          capturaId: existing.id,
+          estadoAnterior: existing.estado,
+          estadoNuevo: nextEstado,
+          actorId: usuarioId,
+          actorRole: params.auditContext?.actorRole,
+          comentario: existing.estado === 'OBSERVADO'
+            ? 'Captura periódica corregida tras observación del coordinador.'
+            : 'Borrador periódico actualizado por el operador del ente.'
+        });
+
+        AuditService.logEvent({
+          eventType: 'CAPTURA_ACTUALIZADA',
+          actorId: usuarioId,
+          actorRole: params.auditContext?.actorRole,
+          sessionId: params.auditContext?.sessionId,
+          entityType: 'registro_captura_periodica',
+          entityId: existing.id,
+          result: 'SUCCESS',
+          details: { tipoPeriodo, fechaReferencia, enteId, version: existing.version + 1, estado: nextEstado }
+        });
+
+        return {
+          success: true,
+          duplicado: false,
+          actualizado: true,
+          estado: nextEstado,
+          tipoPeriodo,
+          id: existing.id,
+          message: `Captura ${tipoPeriodo} ${existing.id} actualizada correctamente (${nextEstado}).`
+        };
+      }
+
+      try {
+        const now = new Date().toISOString();
+        db.prepare(`
+          INSERT INTO registros_captura_periodica (
+            id, tipo_periodo, periodo_id, ente_id, fecha_referencia,
+            periodo_desde, periodo_hasta, usuario_id, idempotency_key,
+            audit_hash, payload_json, estado, version, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'BORRADOR', 1, ?, ?)
+        `).run(
+          capturaId,
+          tipoPeriodo,
+          periodoId,
+          enteId,
+          fechaReferencia,
+          periodoDesde,
+          periodoHasta,
+          usuarioId,
+          idempotencyKey,
+          auditHash,
+          payloadJson,
+          now,
+          now
+        );
+
+        insertarIndicadores(capturaId);
+
+        this.logCapturaHistory({
+          capturaId,
+          estadoAnterior: null,
+          estadoNuevo: 'BORRADOR',
+          actorId: usuarioId,
+          actorRole: params.auditContext?.actorRole,
+          comentario: `Borrador ${tipoPeriodo} creado por el operador del ente (${fechaReferencia}).`
+        });
+
+        AuditService.logEvent({
+          eventType: 'CAPTURA_REGISTRADA',
+          actorId: usuarioId,
+          actorRole: params.auditContext?.actorRole,
+          sessionId: params.auditContext?.sessionId,
+          entityType: 'registro_captura_periodica',
+          entityId: capturaId,
+          result: 'SUCCESS',
+          details: { tipoPeriodo, fechaReferencia, enteId, indicadores: indicadores?.length || 0, estado: 'BORRADOR' }
+        });
+
+        return {
+          success: true,
+          estado: 'BORRADOR',
+          tipoPeriodo,
+          message: `Captura ${tipoPeriodo} ${capturaId} registrada como BORRADOR.`,
+          id: capturaId
+        };
+      } catch (err: any) {
+        if (err.message && err.message.includes('UNIQUE constraint failed')) {
+          return {
+            success: true,
+            duplicado: true,
+            tipoPeriodo,
+            message: `Idempotencia activada para la captura ${tipoPeriodo} de ${enteId} (${fechaReferencia}).`,
+            id: capturaId
+          };
+        }
+        throw err;
+      }
+    });
+  }
+
+  static getCapturaPeriodicaById(capturaId: string) {
+    if (!capturaId || !capturaId.startsWith('CAP-DIARIA-') && !capturaId.startsWith('CAP-MENSUAL-')) {
+      // Búsqueda explícita igualmente por si el identificador es personalizado.
+    }
+    const row = db.prepare('SELECT * FROM registros_captura_periodica WHERE id = ?').get(capturaId);
+    return this.mapCapturaPeriodicaRow(row);
+  }
+
+  static getCapturaPeriodica(
+    tipoPeriodo: 'DIARIA' | 'MENSUAL_DIRECTA',
+    fechaReferencia: string,
+    enteId: string
+  ) {
+    const row = db.prepare(`
+      SELECT * FROM registros_captura_periodica
+      WHERE tipo_periodo = ? AND fecha_referencia = ? AND ente_id = ?
+    `).get(tipoPeriodo, fechaReferencia, enteId);
+    return this.mapCapturaPeriodicaRow(row);
+  }
+
+  static getCapturasPeriodicas(filtros: {
+    tipoPeriodo?: 'DIARIA' | 'MENSUAL_DIRECTA';
+    enteId?: string;
+    estado?: string;
+    fechaReferencia?: string;
+    fechaDesde?: string;
+    fechaHasta?: string;
+    ano?: number;
+    mes?: number;
+  } = {}) {
+    const where: string[] = [];
+    const values: any[] = [];
+
+    if (filtros.tipoPeriodo) {
+      where.push('tipo_periodo = ?');
+      values.push(filtros.tipoPeriodo);
+    }
+    if (filtros.enteId) {
+      where.push('ente_id = ?');
+      values.push(filtros.enteId);
+    }
+    if (filtros.estado) {
+      where.push('estado = ?');
+      values.push(filtros.estado);
+    }
+    if (filtros.fechaReferencia) {
+      where.push('fecha_referencia = ?');
+      values.push(filtros.fechaReferencia);
+    }
+    if (filtros.fechaDesde) {
+      where.push('fecha_referencia >= ?');
+      values.push(filtros.fechaDesde);
+    }
+    if (filtros.fechaHasta) {
+      where.push('fecha_referencia <= ?');
+      values.push(filtros.fechaHasta);
+    }
+    if (filtros.ano !== undefined) {
+      where.push('substr(fecha_referencia, 1, 4) = ?');
+      values.push(String(filtros.ano));
+    }
+    if (filtros.mes !== undefined) {
+      where.push('substr(fecha_referencia, 6, 2) = ?');
+      values.push(String(filtros.mes).padStart(2, '0'));
+    }
+
+    const sql = `
+      SELECT * FROM registros_captura_periodica
+      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+      ORDER BY fecha_referencia DESC, ente_id ASC
+    `;
+
+    return (db.prepare(sql).all(...values) as any[]).map(row => this.mapCapturaPeriodicaRow(row));
+  }
+
+  static enviarCapturaPeriodicaARevision(params: {
+    capturaId: string;
+    actorId: string;
+    actorRole?: string;
+    sessionId?: string;
+  }) {
+    const { capturaId, actorId } = params;
+    return withTransaction(() => {
+      const captura = this.getCapturaPeriodicaById(capturaId);
+      if (!captura) {
+        return { success: false, message: 'La captura periódica indicada no existe.' };
+      }
+      if (!['BORRADOR', 'OBSERVADO', 'CORREGIDO'].includes(captura.estado)) {
+        return {
+          success: false,
+          message: `Solo se puede enviar a revisión una captura en BORRADOR, OBSERVADO o CORREGIDO (actual: ${captura.estado}).`
+        };
+      }
+      const enviadoAt = new Date().toISOString();
+      db.prepare(`
+        UPDATE registros_captura_periodica
+        SET estado = 'EN_REVISION', enviado_por = ?, enviado_at = ?,
+            version = version + 1, updated_at = ?
+        WHERE id = ?
+      `).run(actorId, enviadoAt, enviadoAt, capturaId);
+
+      this.logCapturaHistory({
+        capturaId,
+        estadoAnterior: captura.estado,
+        estadoNuevo: 'EN_REVISION',
+        actorId,
+        actorRole: params.actorRole,
+        comentario: `Captura ${captura.tipoPeriodo} enviada a revisión institucional.`
+      });
+
+      AuditService.logEvent({
+        eventType: 'CAPTURA_ENVIADA_REVISION',
+        actorId,
+        actorRole: params.actorRole,
+        sessionId: params.sessionId,
+        entityType: 'registro_captura_periodica',
+        entityId: capturaId,
+        result: 'SUCCESS',
+        details: {
+          tipoPeriodo: captura.tipoPeriodo,
+          fechaReferencia: captura.fechaReferencia,
+          enteId: captura.enteId
+        }
+      });
+
+      return {
+        success: true,
+        message: `Captura ${captura.tipoPeriodo} ${capturaId} enviada a revisión del coordinador del ente ${captura.enteId}.`,
+        captura: this.getCapturaPeriodicaById(capturaId)
+      };
+    });
+  }
+
+  static revisarCapturaPeriodica(params: {
+    capturaId: string;
+    revisorId: string;
+    revisorRole?: string;
+    sessionId?: string;
+    decision: 'APROBAR' | 'OBSERVAR';
+    comentario?: string;
+  }) {
+    const { capturaId, revisorId, decision } = params;
+    const comentario = String(params.comentario || '').trim();
+
+    return withTransaction(() => {
+      const captura = this.getCapturaPeriodicaById(capturaId);
+      if (!captura) {
+        return { success: false, message: 'La captura periódica indicada no existe.' };
+      }
+      if (captura.estado !== 'EN_REVISION') {
+        return {
+          success: false,
+          message: `Solo se puede revisar una captura EN_REVISION (actual: ${captura.estado}).`
+        };
+      }
+      if (captura.usuarioId === revisorId || captura.enviadoPor === revisorId) {
+        return {
+          success: false,
+          message: 'Separación de funciones: el operador que capturó o envió la captura no puede revisarla ni aprobarla.'
+        };
+      }
+      if (decision === 'OBSERVAR' && !comentario) {
+        return { success: false, message: 'Debe indicar el motivo de la observación.' };
+      }
+
+      const revisadoAt = new Date().toISOString();
+
+      if (decision === 'OBSERVAR') {
+        db.prepare(`
+          UPDATE registros_captura_periodica
+          SET estado = 'OBSERVADO', revisado_por = ?, revisado_at = ?,
+              observaciones = ?, version = version + 1, updated_at = ?
+          WHERE id = ?
+        `).run(revisorId, revisadoAt, comentario, revisadoAt, capturaId);
+
+        this.logCapturaHistory({
+          capturaId,
+          estadoAnterior: captura.estado,
+          estadoNuevo: 'OBSERVADO',
+          actorId: revisorId,
+          actorRole: params.revisorRole,
+          comentario
+        });
+
+        AuditService.logEvent({
+          eventType: 'CAPTURA_OBSERVADA',
+          actorId: revisorId,
+          actorRole: params.revisorRole,
+          sessionId: params.sessionId,
+          entityType: 'registro_captura_periodica',
+          entityId: capturaId,
+          result: 'SUCCESS',
+          details: { tipoPeriodo: captura.tipoPeriodo, fechaReferencia: captura.fechaReferencia, enteId: captura.enteId, comentario }
+        });
+
+        return {
+          success: true,
+          message: `Captura ${captura.tipoPeriodo} ${capturaId} observada y devuelta al ente ${captura.enteId}.`,
+          captura: this.getCapturaPeriodicaById(capturaId)
+        };
+      }
+
+      db.prepare(`
+        UPDATE registros_captura_periodica
+        SET estado = 'APROBADO', revisado_por = ?, revisado_at = ?,
+            aprobado_por = ?, aprobado_at = ?, observaciones = ?,
+            version = version + 1, updated_at = ?
+        WHERE id = ?
+      `).run(revisorId, revisadoAt, revisorId, revisadoAt, comentario || null, revisadoAt, capturaId);
+
+      this.logCapturaHistory({
+        capturaId,
+        estadoAnterior: captura.estado,
+        estadoNuevo: 'APROBADO',
+        actorId: revisorId,
+        actorRole: params.revisorRole,
+        comentario: comentario || 'Aprobación de carga definitiva.'
+      });
+
+      AuditService.logEvent({
+        eventType: 'CAPTURA_APROBADA',
+        actorId: revisorId,
+        actorRole: params.revisorRole,
+        sessionId: params.sessionId,
+        entityType: 'registro_captura_periodica',
+        entityId: capturaId,
+        result: 'SUCCESS',
+        details: { tipoPeriodo: captura.tipoPeriodo, fechaReferencia: captura.fechaReferencia, enteId: captura.enteId }
+      });
+
+      return {
+        success: true,
+        message: `Captura ${captura.tipoPeriodo} ${capturaId} APROBADA y cargada definitivamente para el ente ${captura.enteId}.`,
+        captura: this.getCapturaPeriodicaById(capturaId)
+      };
     });
   }
 
@@ -626,6 +1577,9 @@ export class SqliteStore {
         u.avatarBg || null
       );
     }
+
+    // Los roles históricos se traducen a asignaciones RACI por ente.
+    backfillLegacyEnteAssignments();
   }
 
   /**
@@ -1135,6 +2089,9 @@ export class SqliteStore {
         SET estado = 'APROBADA', reviewed_by = ?, reviewed_at = ?, updated_at = ?
         WHERE id = ?
       `).run(reviewerId, now, now, requestId);
+
+      // La cuenta aprobada nace como operador RACI de su ente.
+      backfillLegacyEnteAssignments();
     });
 
     return {
