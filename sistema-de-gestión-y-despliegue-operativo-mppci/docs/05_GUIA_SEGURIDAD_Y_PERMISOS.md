@@ -46,6 +46,7 @@ Matriz completa: [SEGURIDAD_ACCESOS.md](SEGURIDAD_ACCESOS.md) §2 y §9.
 - `POST /auth/preload/verify` emite sesión temporal `scope=formalization` de 15 minutos, inutilizable para operar el sistema.
 - La formalización exige cédula normalizada (`V-`/`E-`), teléfono, foto y `bound_device_id`; rechaza cédulas duplicadas y usuarios ya formalizados.
 - La aprobación de solicitudes públicas de registro (`/admin/registration-requests/approve`) crea cuenta `PRECARGADO` y entrega el código de invitación al administrador una única vez; el CSV local de invitaciones está ignorado por Git y es sensible.
+- El alta administrativa directa (`POST /api/v1/admin/users`, solo `SUPER_ADMIN` + CSRF) crea la cuenta `PRECARGADO` con ente, rol, nivel de acceso y permisos validados; genera invitación y admite una contraseña provisional opcional de mínimo 10 caracteres cifrada con scrypt, que debe reemplazarse al formalizar. La acción se audita como `USER_CREATED_BY_ADMIN`.
 
 ## 4. Secretos y datos sensibles
 

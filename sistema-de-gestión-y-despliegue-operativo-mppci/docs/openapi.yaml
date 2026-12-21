@@ -200,6 +200,52 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/PublicUser' }
         '403': { $ref: '#/components/responses/ErrorResponse' }
+    post:
+      tags: [Administración]
+      summary: Alta administrativa de funcionario (cuenta PRECARGADO + invitación)
+      description: Solo SUPER_ADMIN con CSRF. Opcionalmente registra contraseña provisional scrypt (mínimo 10 caracteres); el funcionario deberá formalizar y cambiarla.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enteAdscrito, nombre, apellido, cedula, email, telefono, cargo]
+              properties:
+                enteAdscrito: { type: string }
+                nombre: { type: string }
+                apellido: { type: string }
+                cedula: { type: string }
+                email: { type: string, format: email }
+                telefono: { type: string }
+                telegram: { type: string }
+                cargo: { type: string }
+                dependencia: { type: string }
+                rolSistema: { type: string }
+                raciRole: { type: string }
+                estado: { type: string }
+                nivelAcceso: { type: string }
+                permisosModulos:
+                  type: array
+                  items: { type: string }
+                initialPassword: { type: string, format: password, minLength: 10 }
+      responses:
+        '201':
+          description: Cuenta creada en estado PRECARGADO con invitación de un solo uso
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  user: { $ref: '#/components/schemas/PublicUser' }
+                  inviteCode: { type: string }
+                  inviteExpiresAt: { type: string, format: date-time }
+                  initialPasswordSet: { type: boolean }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
   /api/v1/admin/ente-assignments:
     get:
       tags: [Administración]

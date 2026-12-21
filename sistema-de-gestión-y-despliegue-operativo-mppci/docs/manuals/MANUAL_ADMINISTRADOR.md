@@ -10,6 +10,7 @@ El rol `SUPER_ADMIN` gestiona usuarios, asignaciones RACI por ente, solicitudes 
 
 | Tarea | Procedimiento |
 |---|---|
+| Registrar nuevo funcionario | Gestión de Usuarios → Nuevo Usuario → completar datos, ente, rol y permisos → opcionalmente contraseña provisional (mínimo 10) → Registrar Funcionario → entregar por canal seguro el código de invitación y/o la clave provisional |
 | Aprobar registro público | Gestión de Usuarios → Solicitudes de Registro → Aprobar y entregar código de invitación por canal seguro |
 | Asignar operador/coordinador RACI | Gestión de Usuarios → Asignaciones RACI por Ente → seleccionar funcionario, ente y rol → Asignar rol RACI |
 | Revocar rol RACI | Asignaciones RACI por Ente → Revocar |

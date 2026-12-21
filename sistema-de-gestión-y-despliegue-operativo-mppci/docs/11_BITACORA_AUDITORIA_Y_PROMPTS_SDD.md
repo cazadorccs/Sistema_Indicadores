@@ -36,6 +36,7 @@ Se aplicó el prompt maestro mejorado (ver [INVENTARIO_PROMPTS_CLAVE.md](INVENTA
 | Selector “Simular Rol” por clic | `src/components/UserManagementPanel.tsx` (commit `dd1110a`) | [12_SEPARACION_ROLES_Y_SIMPLIFICACION_UI.md](12_SEPARACION_ROLES_Y_SIMPLIFICACION_UI.md) |
 | Corpus documental y portal | `docs/`, `docs/index.html`, `docs/openapi.yaml`, `docs/diagrams/` | [INDICE_DOCUMENTACION.md](INDICE_DOCUMENTACION.md) |
 | Operación HTTP sin TLS en `sgdo.mippci.gob.ve` | `backend/config/env.ts`, `backend/utils/cookies.ts`, `backend/app.ts`, `deploy/`, `tests/security/cookie-csrf.test.ts` | [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md), [deploy/README.md](../deploy/README.md) |
+| Alta administrativa real de funcionarios | `POST /api/v1/admin/users`, `SqliteStore.adminCreatePreloadedUser`, `UserManagementPanel.tsx`, `tests/security/admin-user-creation.test.ts` | [ADR-0015](adr/ADR-0015-alta-administrativa-de-funcionarios.md), [09_MANUAL_DE_ADMINISTRACION.md](09_MANUAL_DE_ADMINISTRACION.md) |
 
 ## 4. Evidencia de pruebas ejecutadas
 
@@ -50,6 +51,11 @@ Se aplicó el prompt maestro mejorado (ver [INVENTARIO_PROMPTS_CLAVE.md](INVENTA
 | `npx tsc --noEmit` | Sin errores | 2026-12-21 |
 | `npm test` | 154 pruebas / 29 suites, 0 fallos (100% PASS) | 2026-12-21 |
 | `npm run quality-gate` | Aprobado (incluye pruebas de cookies/CSRF HTTP sin `Secure`) | 2026-12-21 |
+| `npm run build` | Build frontend + `dist/server.cjs` correcto | 2026-12-21 |
+| `npm audit --omit=dev --audit-level=high` | Sin vulnerabilidades altas/críticas; 5 moderadas preexistentes | 2026-12-21 |
+| `npx tsc --noEmit` | Sin errores | 2026-12-21 |
+| `npm test` | 159 pruebas / 30 suites, 0 fallos (100% PASS) | 2026-12-21 |
+| `npm run quality-gate` | Aprobado (incluye alta administrativa de funcionarios) | 2026-12-21 |
 | `npm run build` | Build frontend + `dist/server.cjs` correcto | 2026-12-21 |
 | `npm audit --omit=dev --audit-level=high` | Sin vulnerabilidades altas/críticas; 5 moderadas preexistentes | 2026-12-21 |
 
@@ -98,3 +104,10 @@ Se aplicó el prompt maestro mejorado (ver [INVENTARIO_PROMPTS_CLAVE.md](INVENTA
 - **Pruebas:** `tests/security/cookie-csrf.test.ts` verifica cookies sin `Secure` en HTTP, `COOKIE_SECURE=false` con precedencia explícita, modo automático por protocolo y ausencia de `Strict-Transport-Security`.
 - **Skills cargadas para la revisión:** `best-practices` y `web-quality-audit`.
 - **Riesgo aceptado:** sin TLS, credenciales y cookies viajan en claro; requiere red institucional segmentada/VPN y firewall. Al habilitar TLS, cambiar `COOKIE_SECURE` a `true` y restaurar el vhost 443.
+
+## 10. Alta administrativa de funcionarios (2026-12-21)
+
+- **Problema corregido:** el modal “Registrar Nuevo Funcionario” solo modificaba estado local de React; los usuarios no persistían y la asignación de contraseña respondía “Funcionario no encontrado”. Además no había campo de contraseña y el botón manual se habilitaba con 6 caracteres aunque la API exige 10.
+- **Implementación:** `POST /api/v1/admin/users` (SUPER_ADMIN + CSRF), `SqliteStore.adminCreatePreloadedUser` con validación de ente/rol/permisos, invitación HMAC y contraseña provisional scrypt opcional; modal conectado a la API y campo de contraseña provisional; modal de contraseña manual con mínimo 10 caracteres; auditoría `USER_CREATED_BY_ADMIN`.
+- **Pruebas:** `tests/security/admin-user-creation.test.ts` (creación, invitación, scrypt, duplicados, solicitudes pendientes, validaciones, RBAC/CSRF y auditoría).
+- **Decisión:** [ADR-0015](adr/ADR-0015-alta-administrativa-de-funcionarios.md).

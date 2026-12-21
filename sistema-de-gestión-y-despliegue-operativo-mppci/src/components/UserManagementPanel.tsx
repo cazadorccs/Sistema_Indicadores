@@ -140,6 +140,7 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
     ente: string;
     code: string;
     expiresAt: string;
+    initialPasswordSet?: boolean;
   } | null>(null);
   
   // Filters & Search
@@ -159,6 +160,8 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
   const [adminNewPassword, setAdminNewPassword] = useState('');
   const [resetPrecargadoUser, setResetPrecargadoUser] = useState<UserAccount | null>(null);
   const [isActionLoading, setIsActionLoading] = useState(false);
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [isSavingUser, setIsSavingUser] = useState(false);
 
   interface ActiveSessionRow {
     id: string;
@@ -176,18 +179,21 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
 
+  const loadUsers = async () => {
+    try {
+      const res = await fetch('/api/v1/admin/users', { credentials: 'same-origin' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success && Array.isArray(data.users)) {
+        setUsers(data.users);
+      }
+    } catch (err) {
+      console.warn('Backend users not available, using initial users cache:', err);
+    }
+  };
+
   // Sincronización soberana con la base de datos de usuarios
   useEffect(() => {
-    fetch('/api/v1/admin/users')
-      .then(res => res.json())
-      .then(data => {
-        if (data.success && Array.isArray(data.users)) {
-          setUsers(data.users);
-        }
-      })
-      .catch(err => {
-        console.warn('Backend users not available, using initial users cache:', err);
-      });
+    loadUsers();
   }, []);
 
   const loadRegistrationRequests = async () => {
@@ -439,16 +445,18 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
       permisosModulos: ['DASHBOARD', 'CAPTURA', 'EJE_1_MEDIOS', 'EJE_2_PLATAFORMAS', 'AUDITORIA_RACI'],
       dobleFactorAuth: true
     });
+    setNewUserPassword('');
     setIsCreateModalOpen(true);
   };
 
   const handleOpenEditModal = (user: UserAccount) => {
     setEditingUser(user);
     setFormData({ ...user });
+    setNewUserPassword('');
     setIsCreateModalOpen(true);
   };
 
-  const handleSaveUser = (e: React.FormEvent) => {
+  const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.nombre || !formData.apellido || !formData.cedula || !formData.email) {
       showToast('Por favor complete todos los campos obligatorios.', 'error');
@@ -482,35 +490,75 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
       });
       setUsers(updated);
       showToast(`Usuario ${formData.nombre} ${formData.apellido} actualizado exitosamente.`);
-    } else {
-      // Create new
-      const newUser: UserAccount = {
-        id: `USR-${String(users.length + 1).padStart(3, '0')}`,
-        nombre: formData.nombre!,
-        apellido: formData.apellido!,
-        cedula: formData.cedula!,
-        email: formData.email!,
-        telefono: formData.telefono || '+58 212 5053111',
-        telegram: formData.telegram || '@mppci_usuario',
-        enteAdscrito: formData.enteAdscrito || 'MPPCI_CENTRAL',
-        cargo: formData.cargo || 'Funcionario MPPCI',
-        dependencia: formData.dependencia || 'Coordinación Operativa',
-        rolSistema: formData.rolSistema || 'SALA_OPERATIVA_ENTE',
-        raciRole: formData.raciRole || 'DIRECTOR_OPERACIONES',
-        estado: formData.estado || 'ACTIVO',
-        nivelAcceso: formData.nivelAcceso || 'CAPTURA_EDICION',
-        permisosModulos: formData.permisosModulos || ['DASHBOARD', 'CAPTURA'],
-        dobleFactorAuth: formData.dobleFactorAuth ?? true,
-        ultimoAcceso: 'Pendiente primer inicio',
-        fechaCreacion: new Date().toISOString().split('T')[0],
-        intentosFallidos: 0,
-        avatarBg: 'bg-blue-600 text-white border-blue-400'
-      };
-      setUsers([newUser, ...users]);
-      showToast(`Nuevo usuario ${newUser.nombre} ${newUser.apellido} (${newUser.cedula}) registrado en el sistema.`);
+      setIsCreateModalOpen(false);
+      return;
     }
 
-    setIsCreateModalOpen(false);
+    if (!formData.enteAdscrito || !formData.cargo) {
+      showToast('Complete ente adscrito y cargo.', 'error');
+      return;
+    }
+
+    if ((formData.telefono || '').replace(/\D/g, '').length < 7) {
+      showToast('Ingrese un teléfono de contacto válido.', 'error');
+      return;
+    }
+
+    if (newUserPassword && newUserPassword.length < 10) {
+      showToast('La contraseña provisional debe tener al menos 10 caracteres.', 'error');
+      return;
+    }
+
+    setIsSavingUser(true);
+    try {
+      const response = await fetch('/api/v1/admin/users', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          enteAdscrito: formData.enteAdscrito,
+          nombre: formData.nombre,
+          apellido: formData.apellido,
+          cedula: formData.cedula,
+          email: formData.email,
+          telefono: formData.telefono,
+          telegram: formData.telegram || undefined,
+          cargo: formData.cargo,
+          dependencia: formData.dependencia || undefined,
+          rolSistema: formData.rolSistema,
+          raciRole: formData.raciRole,
+          estado: formData.estado,
+          nivelAcceso: formData.nivelAcceso,
+          permisosModulos: formData.permisosModulos || [],
+          ...(newUserPassword ? { initialPassword: newUserPassword } : {})
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok || !data.success || !data.user) {
+        showToast(data.error || data.message || 'No fue posible registrar el funcionario.', 'error');
+        return;
+      }
+
+      setUsers(prev => [data.user, ...prev.filter(u => u.id !== data.user.id)]);
+      showToast(data.message || `Funcionario ${data.user.nombre} ${data.user.apellido} registrado.`, 'success');
+      setIsCreateModalOpen(false);
+      setNewUserPassword('');
+      if (data.inviteCode) {
+        setApprovedInvite({
+          userId: data.user.id,
+          nombre: `${data.user.nombre} ${data.user.apellido}`,
+          ente: data.user.enteAdscrito,
+          code: data.inviteCode,
+          expiresAt: data.inviteExpiresAt,
+          initialPasswordSet: Boolean(data.initialPasswordSet)
+        });
+      }
+    } catch {
+      showToast('Error de conexión al registrar el funcionario.', 'error');
+    } finally {
+      setIsSavingUser(false);
+    }
   };
 
   const handleToggleStatus = (userId: string) => {
@@ -1988,9 +2036,10 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Teléfono Móvil</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Teléfono Móvil *</label>
                     <input
                       type="text"
+                      required
                       placeholder="+58 412 0000000"
                       value={formData.telefono || ''}
                       onChange={(e) => setFormData({ ...formData, telefono: e.target.value })}
@@ -2113,6 +2162,28 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
                     Exigir Autenticación de Dos Factores (2FA por App / Telegram OTP)
                   </label>
                 </div>
+
+                {!editingUser && (
+                  <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+                    <label htmlFor="new-user-provisional-password" className="block text-xs font-semibold text-amber-900 mb-1">
+                      Contraseña provisional (opcional)
+                    </label>
+                    <input
+                      id="new-user-provisional-password"
+                      type="password"
+                      minLength={10}
+                      autoComplete="new-password"
+                      placeholder="Mínimo 10 caracteres"
+                      value={newUserPassword}
+                      onChange={(e) => setNewUserPassword(e.target.value)}
+                      className="w-full px-3 py-2 bg-white border border-amber-300 rounded-lg text-xs text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+                    />
+                    <p className="text-[10px] text-amber-800 mt-1.5 leading-relaxed">
+                      Si la deja vacía, el funcionario definirá su contraseña con el código de invitación.
+                      Si la asigna, se guardará cifrada con scrypt y el funcionario deberá cambiarla al completar su formalización (foto y dispositivo).
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Sección 3: Permisos de Módulos */}
@@ -2173,10 +2244,17 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer flex items-center space-x-1.5"
+                  disabled={isSavingUser}
+                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer flex items-center space-x-1.5 disabled:opacity-60"
                 >
                   <Check className="w-4 h-4" />
-                  <span>{editingUser ? 'Guardar Cambios' : 'Registrar Funcionario'}</span>
+                  <span>
+                    {isSavingUser
+                      ? 'Registrando...'
+                      : editingUser
+                        ? 'Guardar Cambios'
+                        : 'Registrar Funcionario'}
+                  </span>
                 </button>
               </div>
             </form>
@@ -2323,7 +2401,9 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
                   Nueva Contraseña Institucional
                 </label>
                 <input
-                  type="text"
+                  type="password"
+                  minLength={10}
+                  autoComplete="new-password"
                   value={adminNewPassword}
                   onChange={(e) => setAdminNewPassword(e.target.value)}
                   placeholder="Ingrese nueva contraseña..."
@@ -2331,7 +2411,7 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
                   required
                 />
                 <span className="text-[11px] text-slate-400 mt-1 block">
-                  La contraseña se codificará inmediatamente con sal aleatoria y derivación de clave scrypt.
+                  Mínimo 10 caracteres. La contraseña se codificará inmediatamente con sal aleatoria y derivación de clave scrypt.
                 </span>
               </div>
 
@@ -2345,7 +2425,7 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={isActionLoading || adminNewPassword.length < 6}
+                  disabled={isActionLoading || adminNewPassword.length < 10}
                   className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer disabled:opacity-60"
                 >
                   {isActionLoading ? 'Guardando...' : 'Asignar Contraseña'}
@@ -2552,7 +2632,17 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
               </div>
 
               <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800">
-                El funcionario debe entrar al login, elegir <strong>“Mi cuenta está precargada”</strong>, seleccionar su ente y nombre, e ingresar este código para cargar fotografía y contraseña.
+                {approvedInvite.initialPasswordSet ? (
+                  <>
+                    Se asignó una <strong>contraseña provisional</strong>. El funcionario debe iniciar sesión con su
+                    cédula/correo y esa contraseña; el sistema le exigirá formalizar (fotografía, dispositivo y nueva
+                    contraseña). También puede usar el código de invitación desde <strong>“Mi cuenta está precargada”</strong>.
+                  </>
+                ) : (
+                  <>
+                    El funcionario debe entrar al login, elegir <strong>“Mi cuenta está precargada”</strong>, seleccionar su ente y nombre, e ingresar este código para cargar fotografía y contraseña.
+                  </>
+                )}
               </div>
 
               <button

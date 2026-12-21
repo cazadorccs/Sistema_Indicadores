@@ -40,7 +40,7 @@ npm run build
 npm audit --omit=dev --audit-level=high
 ```
 
-Evidencia de ejecución vigente registrada en `docs/11_BITACORA_AUDITORIA_Y_PROMPTS_SDD.md`: 154 pruebas / 29 suites, 100% PASS; quality gate aprobado; build correcto; sin vulnerabilidades altas/críticas (5 moderadas preexistentes).
+Evidencia de ejecución vigente registrada en `docs/11_BITACORA_AUDITORIA_Y_PROMPTS_SDD.md`: 159 pruebas / 30 suites, 100% PASS; quality gate aprobado; build correcto; sin vulnerabilidades altas/críticas (5 moderadas preexistentes).
 
 Validaciones documentales ejecutadas para esta entrega:
 - Enlaces internos relativos en `docs/` resueltos.

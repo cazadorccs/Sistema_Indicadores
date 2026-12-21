@@ -28,6 +28,7 @@ Cada decisión arquitectónica relevante se registra en un archivo numerado secu
 | [ADR-0012](ADR-0012-estructura-raci-multi-usuario-por-ente.md) | Estructura RACI multi-usuario por ente | Aceptado |
 | [ADR-0013](ADR-0013-periodicidad-diaria-semanal-y-consolidado-mensual.md) | Periodicidad diaria/semanal y consolidado mensual | Aceptado |
 | [ADR-0014](ADR-0014-operacion-http-sin-tls.md) | Operación por HTTP sin TLS para `sgdo.mippci.gob.ve` | Aceptado |
+| [ADR-0015](ADR-0015-alta-administrativa-de-funcionarios.md) | Alta administrativa directa de funcionarios con invitación y contraseña provisional | Aceptado |
 
 ## Cómo crear un nuevo ADR
 

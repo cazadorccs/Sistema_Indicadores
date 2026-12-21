@@ -570,6 +570,130 @@ authRouter.get(
 );
 
 /**
+ * Gestión Administrativa: alta directa de un funcionario.
+ * Crea la cuenta en estado PRECARGADO y devuelve una invitación de un solo uso.
+ * Opcionalmente acepta una contraseña provisional (mínimo 10 caracteres) que el
+ * funcionario deberá reemplazar al completar su formalización.
+ */
+authRouter.post(
+  ['/admin/users', '/v1/admin/users'],
+  authenticateToken,
+  csrfProtection,
+  requireRoles('SUPER_ADMIN'),
+  (req: AuthenticatedRequest, res) => {
+    const {
+      enteAdscrito,
+      nombre,
+      apellido,
+      cedula,
+      email,
+      telefono,
+      telegram,
+      cargo,
+      dependencia,
+      rolSistema,
+      raciRole,
+      estado,
+      nivelAcceso,
+      permisosModulos,
+      initialPassword
+    } = req.body || {};
+
+    const passwordProvided =
+      initialPassword !== undefined && initialPassword !== null && String(initialPassword) !== '';
+    if (passwordProvided) {
+      const password = String(initialPassword);
+      if (password.length < MIN_PASSWORD_LENGTH) {
+        return res.status(400).json({
+          success: false,
+          error: `La contraseña provisional debe contener al menos ${MIN_PASSWORD_LENGTH} caracteres.`
+        });
+      }
+      if (FORBIDDEN_LEGACY_PASSWORDS.has(password)) {
+        return res.status(400).json({
+          success: false,
+          error: 'La contraseña provisional no puede ser una credencial histórica por defecto.'
+        });
+      }
+    }
+
+    const result = SqliteStore.adminCreatePreloadedUser({
+      enteAdscrito,
+      nombre,
+      apellido,
+      cedula,
+      email,
+      telefono,
+      telegram,
+      cargo,
+      dependencia,
+      rolSistema,
+      raciRole,
+      estado,
+      nivelAcceso,
+      permisosModulos,
+      initialPassword: passwordProvided ? String(initialPassword) : null
+    });
+
+    if (!result.success || !result.user) {
+      AuditService.logEvent({
+        eventType: 'USER_CREATE_BY_ADMIN_REJECTED',
+        actorId: req.user?.sub,
+        actorRole: req.user?.rolSistema,
+        sessionId: req.session?.id,
+        entityType: 'usuario',
+        result: 'FAILURE',
+        details: { reason: result.message }
+      });
+      return res.status(400).json(result);
+    }
+
+    if (result.inviteCode) {
+      try {
+        appendApprovedInvitation({
+          id: result.user.id,
+          ente: result.user.ente_adscrito,
+          nombre: result.user.nombre,
+          apellido: result.user.apellido,
+          email: result.user.email,
+          code: result.inviteCode,
+          expiresAt: String(result.inviteExpiresAt || '')
+        });
+      } catch (error) {
+        console.warn('[Registro] No se pudo anexar la invitación al archivo local:', error);
+      }
+    }
+
+    AuditService.logEvent({
+      eventType: 'USER_CREATED_BY_ADMIN',
+      actorId: req.user?.sub,
+      actorRole: req.user?.rolSistema,
+      sessionId: req.session?.id,
+      entityType: 'usuario',
+      entityId: result.user.id,
+      result: 'SUCCESS',
+      details: {
+        ente: result.user.ente_adscrito,
+        rolSistema: result.user.rol_sistema,
+        initialPasswordSet: passwordProvided,
+        inviteGenerated: Boolean(result.inviteCode)
+      }
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: passwordProvided
+        ? `Funcionario ${result.user.nombre} ${result.user.apellido} registrado (${result.user.id}) con contraseña provisional. Deberá formalizar y cambiarla en su primer ingreso.`
+        : result.message,
+      user: toPublicUser(result.user),
+      inviteCode: result.inviteCode,
+      inviteExpiresAt: result.inviteExpiresAt,
+      initialPasswordSet: passwordProvided
+    });
+  }
+);
+
+/**
  * Gestión Administrativa: asignaciones RACI por ente (varias personas y roles
  * coexistentes en un mismo ente adscrito).
  */

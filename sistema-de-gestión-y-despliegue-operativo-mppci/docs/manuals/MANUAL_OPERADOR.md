@@ -6,7 +6,7 @@
 
 1. Abrir la URL institucional.
 2. Ingresar identificación y contraseña.
-3. Si la cuenta está precargada, ingresar el código de invitación y completar la formalización (cédula, teléfono, foto y dispositivo).
+3. Si el administrador asignó una contraseña provisional, el sistema abrirá la formalización para definir la contraseña definitiva, foto y dispositivo. Si la cuenta está precargada sin contraseña, ingresar el código de invitación y completar la formalización (cédula, teléfono, foto y dispositivo).
 
 ## 2. Captura según periodicidad
 

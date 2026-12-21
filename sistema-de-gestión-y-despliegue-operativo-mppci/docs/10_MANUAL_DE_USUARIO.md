@@ -8,8 +8,9 @@
 
 1. Abrir `http://localhost:3000` (o URL institucional).
 2. Ingresar identificación institucional y contraseña.
-3. Si la cuenta está `PRECARGADO`, el sistema solicita el código de invitación de un solo uso y luego la formalización.
-4. La sesión usa cookie `HttpOnly`; no hay credenciales por defecto.
+3. Si el administrador asignó una contraseña provisional a una cuenta nueva, ingrese con su cédula/correo y esa contraseña; el sistema abrirá directamente la formalización para definir la contraseña definitiva, foto y dispositivo.
+4. Si la cuenta está `PRECARGADO` sin contraseña provisional, el sistema solicita el código de invitación de un solo uso y luego la formalización.
+5. La sesión usa cookie `HttpOnly`; no hay credenciales por defecto.
 
 ## 2. Formación inicial (cuenta precargada)
 

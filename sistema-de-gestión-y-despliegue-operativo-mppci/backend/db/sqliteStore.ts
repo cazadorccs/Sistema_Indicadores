@@ -3,12 +3,13 @@ import { db, withTransaction, backfillLegacyEnteAssignments } from './database';
 import { AuditService } from '../services/auditService';
 import { EnteRoleService, EnteRole } from '../services/enteRoleService';
 import { ImpactAlertIncident } from '../../src/types/alertsImpactTypes';
-import { INITIAL_USERS } from '../../src/data/usersData';
+import { INITIAL_USERS, MODULE_LABELS_MAP } from '../../src/data/usersData';
 import { PasswordCryptoService } from '../services/passwordService';
 import { SERVER_SECRET } from '../services/tokenService';
 import { UserAccount, EnrollmentStatus } from '../../src/types';
 import {
   defaultPermissionsForEnte,
+  getProvisioningEnte,
   getRegistrationEnte
 } from '../config/entes';
 
@@ -16,6 +17,30 @@ import {
  * Alfabeto sin caracteres ambiguos para códigos de invitación legibles.
  */
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+const ADMIN_ALLOWED_SYSTEM_ROLES = new Set([
+  'SUPER_ADMIN',
+  'MINISTRO',
+  'VICEMINISTRO',
+  'DIRECTOR_GENERAL',
+  'SALA_OPERATIVA_ENTE',
+  'ANALISTA_ESTADISTICA',
+  'AUDITOR_CONTRALOR'
+]);
+const ADMIN_ALLOWED_RACI_ROLES = new Set([
+  'DIRECTOR_OPERACIONES',
+  'VICEMINISTRO',
+  'MAXIMA_AUTORIDAD',
+  'AUDITOR_CONTRALOR'
+]);
+const ADMIN_ALLOWED_STATES = new Set(['ACTIVO', 'INACTIVO', 'SUSPENDIDO', 'BLOQUEADO']);
+const ADMIN_ALLOWED_ACCESS_LEVELS = new Set([
+  'LECTURA',
+  'CAPTURA_EDICION',
+  'APROBACION_FIRMA',
+  'ADMIN_TOTAL'
+]);
+const ADMIN_ALLOWED_MODULES = new Set(Object.keys(MODULE_LABELS_MAP));
 
 export function generateFormalizationInviteCode(length = 10): string {
   let code = '';
@@ -2097,6 +2122,198 @@ export class SqliteStore {
     return {
       success: true,
       message: `Solicitud aprobada. Cuenta ${userId} creada en estado PRECARGADO.`,
+      user: this.getUsuarioByIdentifier(userId),
+      inviteCode,
+      inviteExpiresAt: new Date(inviteExpiresAt).toISOString()
+    };
+  }
+
+  /**
+   * Alta administrativa directa: crea una cuenta PRECARGADO y una invitación
+   * de formalización de un solo uso. Opcionalmente registra una contraseña
+   * provisional (scrypt) que el funcionario deberá reemplazar al formalizar.
+   */
+  static adminCreatePreloadedUser(params: {
+    enteAdscrito: string;
+    nombre: string;
+    apellido: string;
+    cedula: string;
+    email: string;
+    telefono: string;
+    telegram?: string;
+    cargo: string;
+    dependencia?: string;
+    rolSistema?: string;
+    raciRole?: string;
+    estado?: string;
+    nivelAcceso?: string;
+    permisosModulos?: string[];
+    initialPassword?: string | null;
+  }): {
+    success: boolean;
+    message: string;
+    user?: any;
+    inviteCode?: string;
+    inviteExpiresAt?: string;
+  } {
+    this.seedUsuariosIfEmpty();
+
+    const ente = getProvisioningEnte(String(params.enteAdscrito || '').trim());
+    if (!ente) {
+      return { success: false, message: 'El ente seleccionado no está habilitado para alta administrativa.' };
+    }
+
+    const nombre = String(params.nombre || '').trim();
+    const apellido = String(params.apellido || '').trim();
+    const cargo = String(params.cargo || '').trim();
+    const email = String(params.email || '').trim().toLowerCase();
+    const telefono = String(params.telefono || '').trim();
+    const cedula = normalizeCedula(params.cedula);
+
+    if (!nombre || !apellido || !cargo) {
+      return { success: false, message: 'Complete nombre, apellido y cargo.' };
+    }
+    if (!cedula) {
+      return { success: false, message: 'La cédula debe tener el formato V-12345678 o E-12345678.' };
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { success: false, message: 'Ingrese un correo electrónico válido.' };
+    }
+    if (telefono.replace(/\D/g, '').length < 7) {
+      return { success: false, message: 'Ingrese un teléfono de contacto válido.' };
+    }
+
+    const rolSistema = String(params.rolSistema || 'SALA_OPERATIVA_ENTE').trim();
+    if (!ADMIN_ALLOWED_SYSTEM_ROLES.has(rolSistema)) {
+      return { success: false, message: 'El rol de sistema seleccionado no es válido.' };
+    }
+
+    const raciRole = String(params.raciRole || 'DIRECTOR_OPERACIONES').trim();
+    if (!ADMIN_ALLOWED_RACI_ROLES.has(raciRole)) {
+      return { success: false, message: 'El rol RACI seleccionado no es válido.' };
+    }
+
+    const estado = String(params.estado || 'ACTIVO').trim();
+    if (!ADMIN_ALLOWED_STATES.has(estado)) {
+      return { success: false, message: 'El estado de cuenta seleccionado no es válido.' };
+    }
+
+    const nivelAcceso = String(params.nivelAcceso || 'CAPTURA_EDICION').trim();
+    if (!ADMIN_ALLOWED_ACCESS_LEVELS.has(nivelAcceso)) {
+      return { success: false, message: 'El nivel de acceso seleccionado no es válido.' };
+    }
+
+    if (params.permisosModulos !== undefined && !Array.isArray(params.permisosModulos)) {
+      return { success: false, message: 'La lista de permisos por módulo no es válida.' };
+    }
+    const rawPermissions = params.permisosModulos !== undefined
+      ? params.permisosModulos
+      : defaultPermissionsForEnte(ente);
+    const permisosModulos = Array.from(
+      new Set(rawPermissions.map(modulo => String(modulo || '').trim()).filter(Boolean))
+    );
+    if (permisosModulos.some(modulo => !ADMIN_ALLOWED_MODULES.has(modulo))) {
+      return { success: false, message: 'La lista de permisos contiene un módulo no reconocido.' };
+    }
+
+    const initialPassword = params.initialPassword ? String(params.initialPassword) : null;
+    if (initialPassword && initialPassword.length < 10) {
+      return { success: false, message: 'La contraseña provisional debe contener al menos 10 caracteres.' };
+    }
+
+    const duplicate = db.prepare(`
+      SELECT id FROM usuarios_institucionales
+      WHERE lower(email) = lower(?) OR lower(cedula) = lower(?)
+    `).get(email, cedula) as { id: string } | undefined;
+    if (duplicate) {
+      return {
+        success: false,
+        message: 'Ya existe una cuenta con ese correo o cédula. Revise el directorio antes de registrar.'
+      };
+    }
+
+    const pendingRequest = db.prepare(`
+      SELECT id FROM solicitudes_registro
+      WHERE estado = 'PENDIENTE' AND (lower(email) = lower(?) OR lower(cedula) = lower(?))
+    `).get(email, cedula) as { id: string } | undefined;
+    if (pendingRequest) {
+      return {
+        success: false,
+        message: 'Existe una solicitud pendiente con esos datos. Apruébela en Solicitudes de Registro para evitar duplicados.'
+      };
+    }
+
+    const userId = this.nextUserId();
+    const inviteCode = generateFormalizationInviteCode();
+    const inviteHash = hashFormalizationInvite(userId, inviteCode);
+    const inviteExpiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
+    const avatarPalette = [
+      'bg-blue-700 text-white border-blue-500',
+      'bg-emerald-700 text-white border-emerald-500',
+      'bg-indigo-700 text-white border-indigo-500',
+      'bg-teal-700 text-white border-teal-500',
+      'bg-cyan-700 text-white border-cyan-500',
+      'bg-amber-700 text-white border-amber-500',
+      'bg-rose-700 text-white border-rose-500'
+    ];
+    const avatarBg = avatarPalette[Number(userId.replace(/\D/g, '')) % avatarPalette.length];
+
+    let passwordHash: string | null = null;
+    let passwordSalt: string | null = null;
+    if (initialPassword) {
+      const hashed = PasswordCryptoService.hashPassword(initialPassword);
+      passwordHash = hashed.hash;
+      passwordSalt = hashed.salt;
+    }
+
+    const dependencia = String(params.dependencia || '').trim() || ente.nombre;
+    const telegram = String(params.telegram || '').trim() || null;
+
+    withTransaction(() => {
+      db.prepare(`
+        INSERT INTO usuarios_institucionales (
+          id, cedula, nombre, apellido, email, telefono, telegram, ente_adscrito,
+          cargo, dependencia, rol_sistema, raci_role, estado, nivel_acceso, permisos_modulos,
+          estatus_enrolamiento, password_hash, password_salt, bound_device_id, bound_device_nombre,
+          foto_perfil_url, fecha_enrolamiento, ultimo_acceso, avatar_bg,
+          formalization_invite_hash, formalization_invite_exp
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        userId,
+        cedula,
+        nombre,
+        apellido,
+        email,
+        telefono,
+        telegram,
+        ente.id,
+        cargo,
+        dependencia,
+        rolSistema,
+        raciRole,
+        estado,
+        nivelAcceso,
+        JSON.stringify(permisosModulos),
+        'PRECARGADO',
+        passwordHash,
+        passwordSalt,
+        null,
+        null,
+        null,
+        null,
+        null,
+        avatarBg,
+        inviteHash,
+        inviteExpiresAt
+      );
+
+      // Alta de la cuenta con asignación RACI heredada según su rol de sistema.
+      backfillLegacyEnteAssignments();
+    });
+
+    return {
+      success: true,
+      message: `Funcionario ${nombre} ${apellido} registrado como ${userId} en estado PRECARGADO.`,
       user: this.getUsuarioByIdentifier(userId),
       inviteCode,
       inviteExpiresAt: new Date(inviteExpiresAt).toISOString()

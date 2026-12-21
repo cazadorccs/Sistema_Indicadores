@@ -44,6 +44,24 @@ export function getRegistrationEnte(id: string): RegistrationEnte | undefined {
 }
 
 /**
+ * Entes centrales y viceministerios que no usan registro público, pero sí
+ * pueden ser provisionados directamente por un SUPER_ADMIN.
+ */
+const CENTRAL_PROVISIONING_ENTES: RegistrationEnte[] = [
+  { id: 'VSCC', nombre: 'Vicepresidencia Sectorial de Comunicación y Cultura', ejePrincipal: 'EJE_4' },
+  { id: 'MPPCI_CENTRAL', nombre: 'MPPCI Central - Sede Principal', ejePrincipal: 'EJE_4' },
+  { id: 'MIPCCI_CENTRAL', nombre: 'Sede Central - Despacho del Ministro MPPCI', ejePrincipal: 'EJE_4' },
+  { id: 'VM_COM_INFO', nombre: 'Viceministerio de Comunicación e Información', ejePrincipal: 'EJE_4' },
+  { id: 'VM_GESTION_COM', nombre: 'Viceministerio de Gestión Comunicacional', ejePrincipal: 'EJE_4' },
+  { id: 'VM_PLANIF_ESTRAT', nombre: 'Viceministerio de Planificación Estratégica', ejePrincipal: 'EJE_4' },
+  { id: 'VM_SOPORTE_PLATAFORMA', nombre: 'Viceministerio de Soporte de Plataforma Comunicacional', ejePrincipal: 'EJE_4' }
+];
+
+export function getProvisioningEnte(id: string): RegistrationEnte | undefined {
+  return getRegistrationEnte(id) || CENTRAL_PROVISIONING_ENTES.find(ente => ente.id === id);
+}
+
+/**
  * Permisos iniciales de captura según el eje principal del ente.
  */
 export function defaultPermissionsForEnte(ente: RegistrationEnte): string[] {

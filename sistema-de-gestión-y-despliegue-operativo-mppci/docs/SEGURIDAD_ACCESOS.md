@@ -148,11 +148,12 @@ La Fase 0 implementó los siguientes controles:
 - El formulario público pide ente, nombre, apellido, cédula, correo, teléfono y cargo. No crea acceso.
 - La solicitud queda en `solicitudes_registro` con estado `PENDIENTE`.
 - El administrador la revisa en **Gestión de Usuarios → Solicitudes de Registro** y puede aprobar o rechazar.
-- Aprobar crea una cuenta `ACTIVO` + `PRECARGADO`, deriva permisos del eje del ente y emite una invitación de un solo uso.
+- **Alta directa de funcionario:** el formulario “Nuevo Usuario” llama a `POST /api/v1/admin/users`, valida ente/rol/permisos, crea la cuenta `PRECARGADO`, emite una invitación de un solo uso y admite una contraseña provisional opcional (scrypt) que el funcionario debe cambiar al formalizar.
+- **Solicitudes de Registro:** aprobar/rechazar solicitudes públicas. Aprobar crea cuenta `ACTIVO` + `PRECARGADO`, deriva permisos del eje del ente y emite una invitación de un solo uso.
 - El código de invitación se muestra **una sola vez** al administrador y se anexa a `backend/data/invitaciones_formalizacion.csv` (ignorado por Git).
 - Límites: 30/min para el catálogo de entes y 5/min para el envío de solicitudes.
 - Los endpoints administrativos exigen `SUPER_ADMIN` y CSRF.
-- Una solicitud aprobada no equivale a identidad verificada: la aprobación debe basarse en la nómina y en canales institucionales.
+- Una solicitud aprobada o un alta directa no equivalen a identidad verificada: deben basarse en la nómina y en canales institucionales; la formalización con foto, cédula, teléfono y dispositivo completa el enrolamiento.
 
 ## 9. Estructura RACI Multi-Usuario por Ente y Carga Definitiva
 
