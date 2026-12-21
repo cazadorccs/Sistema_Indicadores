@@ -60,7 +60,7 @@ Se aplicó el prompt maestro mejorado (ver [INVENTARIO_PROMPTS_CLAVE.md](INVENTA
 | `npm run build` | Build frontend + `dist/server.cjs` correcto | 2026-12-21 |
 | `npm audit --omit=dev --audit-level=high` | Sin vulnerabilidades altas/críticas; 5 moderadas preexistentes | 2026-12-21 |
 | `npx tsc --noEmit` | Sin errores | 2026-12-21 |
-| `npm test` | 164 pruebas / 31 suites, 0 fallos (100% PASS) | 2026-12-21 |
+| `npm test` | 165 pruebas / 31 suites, 0 fallos (100% PASS) | 2026-12-21 |
 | `npm run quality-gate` | Aprobado (login sin dispositivo y registro público directo) | 2026-12-21 |
 | `npm run build` | Build frontend + `dist/server.cjs` correcto | 2026-12-21 |
 | `npm audit --omit=dev --audit-level=high` | Sin vulnerabilidades altas/críticas; 5 moderadas preexistentes | 2026-12-21 |
@@ -123,6 +123,6 @@ Se aplicó el prompt maestro mejorado (ver [INVENTARIO_PROMPTS_CLAVE.md](INVENTA
 - **Problema corregido:** el login devolvía `403 Dispositivo no autorizado` al cambiar de navegador/equipo. Se eliminó la comparación de `bound_device_id` en `backend/routes/auth.routes.ts`; el dispositivo queda como dato informativo y el login solo valida contraseña, estado y sesión.
 - **Códigos de formalización:** reservados a cuentas `PRECARGADO` (precargas existentes y altas de `SUPER_ADMIN`). Se conservan los códigos ya existentes.
 - **Solicitudes públicas:** `RegistrationRequestModal.tsx` solicita contraseña y confirmación (mínimo 10); migración aditiva `008_registration_request_passwords` agrega `password_hash`/`password_salt` a `solicitudes_registro`; al aprobar se crea una cuenta `ENROLADO` con esa contraseña y sin invitación.
-- **Pruebas:** `tests/security/login-without-device-binding.test.ts` y `tests/security/registration-requests.test.ts`.
+- **Pruebas:** `tests/security/login-without-device-binding.test.ts` y `tests/security/registration-requests.test.ts`. Verificación adicional en `tests/security/admin-user-creation.test.ts`: un `SUPER_ADMIN` crea otro `SUPER_ADMIN`, este formaliza, inicia sesión y crea nuevos usuarios `SUPER_ADMIN`.
 - **Skills cargadas:** `archify` y `best-practices` para planificación y revisión de seguridad antes de implementar.
 - **Decisión:** [ADR-0016](adr/ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md).

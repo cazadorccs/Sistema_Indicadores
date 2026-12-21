@@ -53,7 +53,7 @@ Para la entrega operativa del sistema se reportó que un funcionario con contras
 - `tests/security/login-without-device-binding.test.ts`: login `ENROLADO` desde otro dispositivo y sin identificador; contraseña incorrecta sigue en `401`.
 - `tests/security/registration-requests.test.ts`: contraseña cifrada en solicitud, no exposición en listado, rechazo de contraseñas débiles/ausentes, aprobación crea `ENROLADO` sin invitación, login posterior sin código y bloqueo de solicitudes antiguas sin contraseña.
 - `tests/security/admin-user-creation.test.ts`, `preloaded-formalization.test.ts`: altas de `SUPER_ADMIN` y formalización con códigos siguen funcionando.
-- `npx tsc --noEmit`, `npm test` (164 pruebas / 31 suites), `npm run quality-gate`, `npm run build`, `npm audit --omit=dev --audit-level=high`.
+- `npx tsc --noEmit`, `npm test` (165 pruebas / 31 suites), `npm run quality-gate`, `npm run build`, `npm audit --omit=dev --audit-level=high`.
 
 ## 7. Rollback
 

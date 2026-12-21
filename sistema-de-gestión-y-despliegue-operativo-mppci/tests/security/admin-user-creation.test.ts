@@ -189,6 +189,96 @@ describe('Alta administrativa directa de funcionarios', () => {
     assert.strictEqual(result.user.rol_sistema, 'DIRECTOR_GENERAL');
   });
 
+  test('Un SUPER_ADMIN puede crear otro SUPER_ADMIN y este puede iniciar sesión y crear usuarios', async () => {
+    const adminToken = sessionToken();
+    const created = await fetch(`${baseUrl}/api/v1/admin/users`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`
+      },
+      body: JSON.stringify(
+        userData('14', {
+          rolSistema: 'SUPER_ADMIN',
+          raciRole: 'AUDITOR_CONTRALOR',
+          nivelAcceso: 'ADMIN_TOTAL',
+          permisosModulos: ['GESTION_USUARIOS', 'DOCUMENTACION', 'DASHBOARD'],
+          initialPassword: PASSWORD
+        })
+      )
+    });
+    assert.strictEqual(created.status, 201);
+    const createdBody = await created.json();
+    assert.strictEqual(createdBody.success, true);
+    assert.strictEqual(createdBody.user.rolSistema, 'SUPER_ADMIN');
+
+    const row = db.prepare(
+      'SELECT rol_sistema, estado, estatus_enrolamiento FROM usuarios_institucionales WHERE id = ?'
+    ).get(createdBody.user.id) as any;
+    assert.strictEqual(row.rol_sistema, 'SUPER_ADMIN');
+    assert.strictEqual(row.estado, 'ACTIVO');
+    assert.strictEqual(row.estatus_enrolamiento, 'PRECARGADO');
+
+    const login = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        identifier: 'alta14@admin-alta-test.invalid',
+        password: PASSWORD
+      })
+    });
+    assert.strictEqual(login.status, 200);
+    const loginBody = await login.json();
+    assert.strictEqual(loginBody.success, true);
+    assert.strictEqual(loginBody.requiresFormalization, true);
+    assert.strictEqual(loginBody.user.rolSistema, 'SUPER_ADMIN');
+
+    const formalized = await fetch(`${baseUrl}/api/v1/auth/formalize`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${loginBody.token}`
+      },
+      body: JSON.stringify({
+        userId: createdBody.user.id,
+        password: PASSWORD,
+        fotoPerfilUrl: 'data:image/png;base64,AAAA',
+        boundDeviceId: 'DEV-NUEVO-ADMIN',
+        cedula: 'V-444444414',
+        telefono: '+58 412 4444444'
+      })
+    });
+    assert.strictEqual(formalized.status, 200);
+    const formalizedBody = await formalized.json();
+    assert.strictEqual(formalizedBody.success, true);
+    assert.ok(formalizedBody.token, 'La formalización debe emitir una sesión operativa');
+
+    const second = await fetch(`${baseUrl}/api/v1/admin/users`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${formalizedBody.token}`
+      },
+      body: JSON.stringify(
+        userData('15', {
+          rolSistema: 'SUPER_ADMIN',
+          raciRole: 'AUDITOR_CONTRALOR',
+          nivelAcceso: 'ADMIN_TOTAL',
+          permisosModulos: ['GESTION_USUARIOS', 'DOCUMENTACION']
+        })
+      )
+    });
+    assert.strictEqual(second.status, 201);
+    const secondBody = await second.json();
+    assert.strictEqual(secondBody.success, true);
+    assert.strictEqual(secondBody.user.rolSistema, 'SUPER_ADMIN');
+
+    const secondRow = db.prepare(
+      'SELECT rol_sistema FROM usuarios_institucionales WHERE id = ?'
+    ).get(secondBody.user.id) as any;
+    assert.strictEqual(secondRow.rol_sistema, 'SUPER_ADMIN');
+  });
+
   test('API: solo SUPER_ADMIN con sesión puede crear funcionarios y audita el alta', async () => {
     const anonymous = await fetch(`${baseUrl}/api/v1/admin/users`, {
       method: 'POST',

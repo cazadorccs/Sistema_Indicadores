@@ -259,5 +259,6 @@ pie title Avance del Roadmap
 - [x] **T-16.4:** Solicitud pública con contraseña y confirmación (mínimo 10) en `RegistrationRequestModal.tsx`.
 - [x] **T-16.5:** Migración aditiva `008_registration_request_passwords` con `password_hash` y `password_salt` en `solicitudes_registro`.
 - [x] **T-16.6:** Aprobación de solicitud pública crea cuenta `ACTIVO` + `ENROLADO` con scrypt, sin invitación ni CSV; el listado administrativo no expone hashes/sales.
-- [x] **T-16.7:** Pruebas `tests/security/login-without-device-binding.test.ts` y `tests/security/registration-requests.test.ts`; suite total 164 pruebas / 31 suites.
+- [x] **T-16.7:** Pruebas `tests/security/login-without-device-binding.test.ts` y `tests/security/registration-requests.test.ts`; suite total 165 pruebas / 31 suites.
+- [x] **T-16.9:** Verificación de que un `SUPER_ADMIN` puede crear otro `SUPER_ADMIN`, formalizarlo, iniciar sesión y crear nuevos usuarios `SUPER_ADMIN` (`tests/security/admin-user-creation.test.ts`).
 - [x] **T-16.8:** Documentación y decisión en `docs/adr/ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md`, `SEGURIDAD_ACCESOS.md`, OpenAPI y manuales.
