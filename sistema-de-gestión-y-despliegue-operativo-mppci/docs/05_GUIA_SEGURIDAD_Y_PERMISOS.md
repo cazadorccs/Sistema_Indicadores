@@ -34,7 +34,7 @@ Matriz completa: [SEGURIDAD_ACCESOS.md](SEGURIDAD_ACCESOS.md) §2 y §9.
 
 - Contraseñas con `scrypt` (sal aleatoria de 16 bytes, comparación `timingSafeEqual`).
 - Tokens de sesión HMAC-SHA256 con `jti`; sesiones persistidas en tabla `sessions` (revocables, expiración y limpieza).
-- Transporte principal: cookie `sgdo_session` `HttpOnly`, `SameSite=Strict`, `Secure` en producción; clientes Bearer para automatización/pruebas.
+- Transporte principal: cookie `sgdo_session` `HttpOnly`, `SameSite=Strict`; `Secure` controlado por `COOKIE_SECURE` (automático por HTTPS en producción si se omite). El despliegue HTTP de `http://sgdo.mippci.gob.ve` usa `COOKIE_SECURE=false` (ver [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md)). Clientes Bearer para automatización/pruebas.
 - CSRF de doble envío: cookie `sgdo_csrf` + header `X-CSRF-Token` obligatorio en mutaciones autenticadas por cookie.
 - Bloqueo de cuenta tras 5 intentos fallidos.
 - `POST /auth/logout` revoca la sesión; cambio de contraseña y re-enrolamiento revocan todas las sesiones del usuario.
@@ -56,7 +56,7 @@ Matriz completa: [SEGURIDAD_ACCESOS.md](SEGURIDAD_ACCESOS.md) §2 y §9.
 
 ## 5. Endurecimiento de API y cabeceras
 
-- Cabeceras: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Cross-Origin-Resource-Policy: same-origin`; HSTS y CSP en producción (`backend/app.ts`).
+- Cabeceras: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Cross-Origin-Resource-Policy: same-origin`; HSTS solo sobre HTTPS (`req.secure`), COOP en producción solo sobre HTTPS y CSP en producción (`backend/app.ts`).
 - CORS limitado a `CORS_ORIGINS`; `TRUST_PROXY=false` por defecto para evitar spoofing del limitador.
 - Límite JSON 2 MB; sanitización de eventos de auditoría para claves sensibles.
 - `requireRoles`, `requireExactRole`, `requireModulePermission` en rutas; middleware de autenticación reutilizado por router.
@@ -88,4 +88,4 @@ Matriz completa: [SEGURIDAD_ACCESOS.md](SEGURIDAD_ACCESOS.md) §2 y §9.
 | CSP y recursos externos (fuentes/teselas) | Deuda air-gapped | Ver `13_PLAN_DE_MEJORAS_Y_HOJA_DE_RUTA_TECNICA.md` |
 
 ## 9. Referencias
-- [SEGURIDAD_ACCESOS.md](SEGURIDAD_ACCESOS.md) · [03_ESQUEMA_BASE_DATOS_Y_MODELO.md](03_ESQUEMA_BASE_DATOS_Y_MODELO.md) · [06_MANUAL_OPERACIONES_Y_CHECKLIST.md](06_MANUAL_OPERACIONES_Y_CHECKLIST.md) · [ADR-0012](adr/ADR-0012-estructura-raci-multi-usuario-por-ente.md) · [ADR-0013](adr/ADR-0013-periodicidad-diaria-semanal-y-consolidado-mensual.md)
+- [SEGURIDAD_ACCESOS.md](SEGURIDAD_ACCESOS.md) · [03_ESQUEMA_BASE_DATOS_Y_MODELO.md](03_ESQUEMA_BASE_DATOS_Y_MODELO.md) · [06_MANUAL_OPERACIONES_Y_CHECKLIST.md](06_MANUAL_OPERACIONES_Y_CHECKLIST.md) · [ADR-0012](adr/ADR-0012-estructura-raci-multi-usuario-por-ente.md) · [ADR-0013](adr/ADR-0013-periodicidad-diaria-semanal-y-consolidado-mensual.md) · [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md)

@@ -48,6 +48,12 @@ Plataforma unificada para la rectoría, seguimiento de indicadores, telemetría 
 
 ---
 
+## Despliegue en Producción
+
+Destino de migración: servidor `192.168.1.210`, dominio `http://sgdo.mippci.gob.ve` (nginx solo HTTP en puerto 80, sin TLS ni redirección a HTTPS; cookies sin `Secure` con `COOKIE_SECURE=false`). Configuración de nginx, systemd, variables de entorno, migración de base y respaldo en [deploy/README.md](deploy/README.md); decisión y riesgo aceptado en [ADR-0014](docs/adr/ADR-0014-operacion-http-sin-tls.md).
+
+---
+
 ## Corpus Documental Institucional
 
 - [Índice y gobernanza documental](docs/INDICE_DOCUMENTACION.md)

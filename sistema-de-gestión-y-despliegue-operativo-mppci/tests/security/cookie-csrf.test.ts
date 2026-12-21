@@ -3,7 +3,9 @@ import assert from 'node:assert';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { app } from '../../backend/app';
+import { env } from '../../backend/config/env';
 import { SqliteStore } from '../../backend/db/sqliteStore';
+import { shouldUseSecureCookies } from '../../backend/utils/cookies';
 
 let server: Server;
 let baseUrl = '';
@@ -29,6 +31,10 @@ async function loginWithCookies() {
 
   assert.ok(sessionCookie, 'Debe emitirse cookie de sesión');
   assert.ok(csrfCookie, 'Debe emitirse cookie CSRF');
+  assert.ok(
+    !sessionCookie!.includes('; Secure') && !csrfCookie!.includes('; Secure'),
+    'En HTTP sin TLS las cookies no deben llevar el atributo Secure'
+  );
 
   const sessionPair = sessionCookie!.split(';')[0];
   const csrfPair = csrfCookie!.split(';')[0];
@@ -121,5 +127,40 @@ describe('Suites de Seguridad: Cookie HttpOnly y CSRF', () => {
       headers: { Cookie: cookieHeader }
     });
     assert.strictEqual(afterLogout.status, 401);
+  });
+
+  test('En HTTP de producción sin TLS las cookies no son Secure y no se envía HSTS', async () => {
+    const originalCookieSecure = env.cookieSecure;
+    const originalNodeEnv = env.nodeEnv;
+    try {
+      env.cookieSecure = false;
+      assert.strictEqual(
+        shouldUseSecureCookies({ req: { secure: true } } as any),
+        false,
+        'COOKIE_SECURE=false debe desactivar Secure incluso si el proxy reporta HTTPS'
+      );
+      assert.strictEqual(
+        shouldUseSecureCookies({ req: { secure: false } } as any),
+        false,
+        'Una solicitud HTTP no debe emitir cookies Secure'
+      );
+
+      // Modo automático: en producción HTTP no Secure, en HTTPS sí.
+      env.cookieSecure = undefined;
+      env.nodeEnv = 'production';
+      assert.strictEqual(shouldUseSecureCookies({ req: { secure: false } } as any), false);
+      assert.strictEqual(shouldUseSecureCookies({ req: { secure: true } } as any), true);
+    } finally {
+      env.cookieSecure = originalCookieSecure;
+      env.nodeEnv = originalNodeEnv;
+    }
+
+    const health = await fetch(`${baseUrl}/api/v1/health`);
+    assert.strictEqual(health.status, 200);
+    assert.strictEqual(
+      health.headers.has('strict-transport-security'),
+      false,
+      'Sobre HTTP no debe enviarse Strict-Transport-Security'
+    );
   });
 });

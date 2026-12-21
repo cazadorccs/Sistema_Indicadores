@@ -36,7 +36,11 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
   res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
-  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  // COOP solo es efectivo en orígenes confiables (HTTPS o localhost). En HTTP
+  // de producción el navegador lo ignora y emite una advertencia en consola.
+  if (env.nodeEnv !== 'production' || req.secure) {
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  }
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
 
   const origin = req.headers.origin;
@@ -56,9 +60,14 @@ app.use((req, res, next) => {
     return res.sendStatus(204);
   }
 
-  // Cabeceras que solo tienen sentido sobre HTTPS.
-  if (env.nodeEnv === 'production') {
+  // HSTS solo tiene sentido sobre HTTPS; en el despliegue HTTP explícito
+  // (sgdo.mippci.gob.ve sin certificado) se omite por completo.
+  if (env.nodeEnv === 'production' && req.secure) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+
+  // CSP se mantiene en producción aunque el transporte sea HTTP.
+  if (env.nodeEnv === 'production') {
     res.setHeader(
       'Content-Security-Policy',
       [

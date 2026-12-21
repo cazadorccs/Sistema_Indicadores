@@ -112,7 +112,7 @@ La Fase 0 implementó los siguientes controles:
 
 ## 6. Estado de Implementación — Mitigaciones Fase 2
 
-- **Sesión por cookie:** la sesión se transporta en `sgdo_session` con `HttpOnly`, `SameSite=Strict` y `Secure` en producción. Los clientes Bearer se mantienen para pruebas y automatización.
+- **Sesión por cookie:** la sesión se transporta en `sgdo_session` con `HttpOnly`, `SameSite=Strict` y `Secure` controlado por `COOKIE_SECURE` (automático según HTTPS en producción si se omite; `false` en el despliegue HTTP de `sgdo.mippci.gob.ve`, [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md)). Los clientes Bearer se mantienen para pruebas y automatización.
 - **CSRF de doble envío:** cookie `sgdo_csrf` no HttpOnly y encabezado `X-CSRF-Token` obligatorio para mutaciones autenticadas por cookie.
 - **Frontend sin token en localStorage:** `authFetch` ya no lee `sgdo_auth_token`; adjunta CSRF y usa credenciales same-origin.
 - **KPIs desde capturas:** `KpiService` deriva los 8 macroindicadores desde `valores_indicador` del corte. Si falta uno, el cierre y el refrendo fallan.

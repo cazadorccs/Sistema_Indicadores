@@ -43,13 +43,15 @@ sistema-de-gestión-y-despliegue-operativo-mppci/
 | Variable | Rol | Notas |
 |---|---|---|
 | `PORT` | Puerto HTTP local | Por defecto `3000` |
-| `CORS_ORIGINS` | Orígenes permitidos separados por coma | En producción usar dominios institucionales exactos |
-| `TRUST_PROXY` | Confiar en `X-Forwarded-For` | `false` por defecto; `true` solo detrás de proxy controlado |
+| `HOST` | Interfaz de escucha | `0.0.0.0` en local; `127.0.0.1` detrás de nginx en producción |
+| `CORS_ORIGINS` | Orígenes permitidos separados por coma | Producción: `http://sgdo.mippci.gob.ve,http://192.168.1.210` |
+| `TRUST_PROXY` | Confiar en `X-Forwarded-For` | `false` por defecto; `true` detrás de nginx controlado |
+| `COOKIE_SECURE` | Atributo `Secure` de cookies | `true`/`false`; si se omite, automático por HTTPS en producción. Despliegue HTTP: `false` ([ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md)) |
 | `BOOTSTRAP_ADMIN_PASSWORD` | Contraseña inicial del primer `SUPER_ADMIN` | Mínimo 12 caracteres; no define credencial por defecto |
 | `SESSION_SECRET` | Secreto HMAC de sesión | ≥ 32 caracteres; si falta se genera `backend/data/server_key.secret` |
 | `DB_PATH` | Ruta alternativa de SQLite | Útil para pruebas/entornos aislados |
 
-Referencia sin secretos: `.env.example`.
+Referencia sin secretos: `.env.example` y `deploy/env/production.env.example`. Despliegue objetivo: `192.168.1.210` / `http://sgdo.mippci.gob.ve` (nginx solo HTTP, sin TLS; ver `deploy/README.md` y [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md)).
 
 ## 4. Ciclo de vida de los datos
 

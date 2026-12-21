@@ -19,7 +19,7 @@
 - [ ] `npm run quality-gate` aprobado.
 - [ ] `npm run build` correcto.
 - [ ] `npm audit --omit=dev --audit-level=high` sin vulnerabilidades altas/críticas.
-- [ ] HTTPS y proxy inverso institucional configurados en producción.
+- [ ] Proxy inverso institucional configurado en producción (por decisión vigente, nginx solo HTTP en el puerto 80 para `http://sgdo.mippci.gob.ve`, sin TLS; ver [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md) y `COOKIE_SECURE=false`).
 - [ ] Respaldos programados y probados (ver §2).
 - [ ] Administrador con rol `SUPER_ADMIN` formalizado y sin credenciales por defecto.
 - [ ] Coordinadores `COORDINADOR_INDICADORES_ENTE` asignados por ente para habilitar aprobación de capturas.
@@ -28,7 +28,7 @@
 
 ## 2. Procedimiento estándar de respaldo y restauración
 
-El sistema usa SQLite local en `backend/data/sgdo_soberano.db` en modo WAL (archivos `-wal` y `-shm` asociados). No existe un script de respaldo en el repositorio.
+El sistema usa SQLite local en `backend/data/sgdo_soberano.db` en modo WAL (archivos `-wal` y `-shm` asociados). En producción usar `deploy/scripts/backup_db.sh` (copia consistente con API de backup SQLite y verificación `PRAGMA integrity_check`).
 
 **Respaldo (procedimiento manual recomendado):**
 1. Notificar ventana de mantenimiento y detener el servidor (`Ctrl+C` o cierre del proceso `node`/`tsx`).
@@ -48,7 +48,7 @@ El sistema usa SQLite local en `backend/data/sgdo_soberano.db` en modo WAL (arch
 
 **Desarrollo local:** `npm run dev` (`tsx server.ts`, puerto `PORT`, por defecto 3000).  
 **Producción local:** `npm run build` y luego `npm run start` (`scripts/start_prod.mjs`).  
-**Destino productivo:** TBD (no hay Dockerfile, manifiesto de orquestación ni URL productiva en el repositorio).
+**Destino productivo:** servidor `192.168.1.210`, dominio `http://sgdo.mippci.gob.ve` (nginx solo HTTP en puerto 80 + systemd, app en `/opt/sgdo-vscc`, escucha interna `127.0.0.1:3000`). Configuración y migración en [deploy/README.md](../deploy/README.md). Por decisión vigente **no hay TLS ni redirección a HTTPS** y las cookies se emiten sin `Secure` (`COOKIE_SECURE=false`) para operar por HTTP; riesgo aceptado y mitigaciones en [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md).
 
 **Rollback de aplicación:**
 1. Identificar commit estable previo en Git.

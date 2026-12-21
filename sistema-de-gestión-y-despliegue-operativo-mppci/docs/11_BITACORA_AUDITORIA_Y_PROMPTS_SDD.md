@@ -35,6 +35,7 @@ Se aplicó el prompt maestro mejorado (ver [INVENTARIO_PROMPTS_CLAVE.md](INVENTA
 | Corrección de montaje de middleware por prefijo | `backend/app.ts`, `backend/routes/audit.routes.ts`, `cortes.routes.ts` | [02_ARQUITECTURA_Y_FLUJO_USUARIO.md](02_ARQUITECTURA_Y_FLUJO_USUARIO.md) |
 | Selector “Simular Rol” por clic | `src/components/UserManagementPanel.tsx` (commit `dd1110a`) | [12_SEPARACION_ROLES_Y_SIMPLIFICACION_UI.md](12_SEPARACION_ROLES_Y_SIMPLIFICACION_UI.md) |
 | Corpus documental y portal | `docs/`, `docs/index.html`, `docs/openapi.yaml`, `docs/diagrams/` | [INDICE_DOCUMENTACION.md](INDICE_DOCUMENTACION.md) |
+| Operación HTTP sin TLS en `sgdo.mippci.gob.ve` | `backend/config/env.ts`, `backend/utils/cookies.ts`, `backend/app.ts`, `deploy/`, `tests/security/cookie-csrf.test.ts` | [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md), [deploy/README.md](../deploy/README.md) |
 
 ## 4. Evidencia de pruebas ejecutadas
 
@@ -46,6 +47,11 @@ Se aplicó el prompt maestro mejorado (ver [INVENTARIO_PROMPTS_CLAVE.md](INVENTA
 | `npm run build` | Build frontend + `dist/server.cjs` correcto | 2026-12-18 |
 | `npm audit --omit=dev --audit-level=high` | Sin vulnerabilidades altas/críticas; 5 moderadas preexistentes | 2026-12-18 |
 | Verificación documental | Enlaces internos, JSON de diagramas, YAML OpenAPI, cobertura de tablas y ausencia de secretos (ver `ACEPTACION_ENTREGA.md`) | 2026-12-18 |
+| `npx tsc --noEmit` | Sin errores | 2026-12-21 |
+| `npm test` | 154 pruebas / 29 suites, 0 fallos (100% PASS) | 2026-12-21 |
+| `npm run quality-gate` | Aprobado (incluye pruebas de cookies/CSRF HTTP sin `Secure`) | 2026-12-21 |
+| `npm run build` | Build frontend + `dist/server.cjs` correcto | 2026-12-21 |
+| `npm audit --omit=dev --audit-level=high` | Sin vulnerabilidades altas/críticas; 5 moderadas preexistentes | 2026-12-21 |
 
 ## 5. Prompts de seguridad y gobernanza reutilizables
 
@@ -84,3 +90,11 @@ Se aplicó el prompt maestro mejorado (ver [INVENTARIO_PROMPTS_CLAVE.md](INVENTA
 - Los JSON de `docs/diagrams/` son ahora especificaciones nativas Archify; los HTML son artefactos autocontenidos del visor Archify.
 - Se mantienen los mismos nombres de archivo para conservar los enlaces del portal y del visor documental.
 - Nota de actualización Archify: el entorno reportó versión instalada 3.3.4 y disponible 3.3.5; no se actualizó automáticamente.
+
+## 9. Operación HTTP sin TLS (2026-12-21)
+
+- **Decisión:** [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md) — servidor `192.168.1.210`, dominio `http://sgdo.mippci.gob.ve`, nginx solo puerto 80 sin certificado ni redirección a HTTPS.
+- **Implementación:** `COOKIE_SECURE` en `backend/config/env.ts`; `shouldUseSecureCookies()` en `backend/utils/cookies.ts`; HSTS solo sobre `req.secure` y COOP omitido en producción HTTP en `backend/app.ts`; `deploy/nginx`, `deploy/env/production.env.example`, `deploy/scripts/install_server.sh` y `deploy/README.md` actualizados.
+- **Pruebas:** `tests/security/cookie-csrf.test.ts` verifica cookies sin `Secure` en HTTP, `COOKIE_SECURE=false` con precedencia explícita, modo automático por protocolo y ausencia de `Strict-Transport-Security`.
+- **Skills cargadas para la revisión:** `best-practices` y `web-quality-audit`.
+- **Riesgo aceptado:** sin TLS, credenciales y cookies viajan en claro; requiere red institucional segmentada/VPN y firewall. Al habilitar TLS, cambiar `COOKIE_SECURE` a `true` y restaurar el vhost 443.

@@ -1,0 +1,43 @@
+# SGDO-VSCC — unidad systemd de producción
+# Instalar en /etc/systemd/system/sgdo-vscc.service
+# La aplicación escucha en 127.0.0.1:3000 (HOST en .env) detrás de nginx.
+
+[Unit]
+Description=SGDO-VSCC (Sistema de Gestion y Despliegue Operativo) - sgdo.mippci.gob.ve
+Documentation=file:///opt/sgdo-vscc/docs/INDICE_DOCUMENTACION.md
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sgdo
+Group=sgdo
+WorkingDirectory=/opt/sgdo-vscc
+Environment=NODE_ENV=production
+EnvironmentFile=/opt/sgdo-vscc/.env
+ExecStart=/usr/bin/node scripts/start_prod.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=30
+TimeoutStopSec=20
+KillSignal=SIGTERM
+
+# Registro en journald (sin secretos en línea de comandos).
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sgdo-vscc
+
+# Endurecimiento básico del servicio.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/sgdo-vscc/backend/data
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

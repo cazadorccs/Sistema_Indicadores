@@ -9,6 +9,7 @@ import { AuditService } from './backend/services/auditService';
 dotenv.config();
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+const HOST = process.env.HOST || '0.0.0.0';
 
 // ==========================================
 // VITE DEV MIDDLEWARE / STATIC ASSETS
@@ -28,8 +29,13 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[MPPCI System] Server running on http://0.0.0.0:${PORT}`);
+  app.listen(PORT, HOST, () => {
+    console.log(`[MPPCI System] Server running on http://${HOST}:${PORT}`);
+    if (process.env.NODE_ENV === 'production' && process.env.COOKIE_SECURE === 'false') {
+      console.warn(
+        '[Seguridad] COOKIE_SECURE=false: cookies sin Secure para operación HTTP sin TLS (ver docs/adr/ADR-0014).'
+      );
+    }
     console.log(`[MPPCI System] Persistencia activa en SQLite Soberano (backend/data/sgdo_soberano.db)`);
 
     const cleanup = () => {

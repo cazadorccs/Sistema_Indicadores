@@ -73,7 +73,7 @@
 
 | Tema | Estado | Evidencia |
 |---|---|---|
-| URL y topología productiva | TBD | Solo existe despliegue local `npm run dev` / `npm run start` |
+| URL y topología productiva | Definida para migración | Servidor `192.168.1.210`, dominio `http://sgdo.mippci.gob.ve`, nginx solo HTTP (puerto 80, sin TLS) + systemd; ver `deploy/README.md` y [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md) |
 | Sincronización multinodo | NO APLICA | SQLite local único y WAL; sin evidencia de clúster |
 | Distribución TWA / app nativa | NO APLICA | PWA/Service Worker web; no hay empaquetado TWA en el repo |
 | MFA real / Passkeys / PKI | NO IMPLEMENTADO | `dobleFactorAuth` es campo de UI; sin segundo factor verificado ni certificado |

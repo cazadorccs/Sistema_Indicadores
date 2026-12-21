@@ -40,7 +40,7 @@ npm run build
 npm audit --omit=dev --audit-level=high
 ```
 
-Evidencia de ejecución vigente registrada en `docs/11_BITACORA_AUDITORIA_Y_PROMPTS_SDD.md`: 147 pruebas / 28 suites, 100% PASS; quality gate aprobado; build correcto; sin vulnerabilidades altas/críticas (5 moderadas preexistentes).
+Evidencia de ejecución vigente registrada en `docs/11_BITACORA_AUDITORIA_Y_PROMPTS_SDD.md`: 154 pruebas / 29 suites, 100% PASS; quality gate aprobado; build correcto; sin vulnerabilidades altas/críticas (5 moderadas preexistentes).
 
 Validaciones documentales ejecutadas para esta entrega:
 - Enlaces internos relativos en `docs/` resueltos.
@@ -51,7 +51,7 @@ Validaciones documentales ejecutadas para esta entrega:
 
 ## 4. Observaciones y TBD
 
-- URL productiva, topología de despliegue y automatización de respaldo: `TBD`.
+- URL productiva y topología de despliegue definidas para la migración: servidor `192.168.1.210`, dominio `http://sgdo.mippci.gob.ve`, nginx solo HTTP (puerto 80, sin TLS), systemd, respaldo asistido en `deploy/` (`deploy/README.md`) y cookies sin `Secure` (`COOKIE_SECURE=false`, [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md)).
 - MFA real, Passkeys, biometría/NFC, PKI y recuperación automática: no implementados/deshabilitada; documentado como brecha.
 - El alta directa de usuarios desde el formulario del panel es local; el flujo real es solicitud → aprobación → invitación → formalización.
 - Los diagramas se entregan como JSON + HTML autocontenidos con navegación, tema claro/oscuro y metadatos; no se usó sincronización multinodo ni TWA porque no aplican al sistema actual.

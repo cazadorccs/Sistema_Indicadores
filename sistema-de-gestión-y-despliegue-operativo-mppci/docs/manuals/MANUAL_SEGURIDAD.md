@@ -5,14 +5,14 @@
 ## 1. Controles implementados
 
 - Contraseñas `scrypt` con sal aleatoria; sin credenciales por defecto.
-- Sesiones persistidas revocables (`sessions`), token HMAC-SHA256 con `jti`, cookie `HttpOnly` `sgdo_session` (`SameSite=Strict`, `Secure` en producción).
+- Sesiones persistidas revocables (`sessions`), token HMAC-SHA256 con `jti`, cookie `HttpOnly` `sgdo_session` (`SameSite=Strict`; `Secure` en producción solo con HTTPS, controlado por `COOKIE_SECURE`; el despliegue HTTP de `sgdo.mippci.gob.ve` usa `COOKIE_SECURE=false` según [ADR-0014](../adr/ADR-0014-operacion-http-sin-tls.md)).
 - CSRF de doble envío (`sgdo_csrf` + `X-CSRF-Token`) en mutaciones por cookie.
 - RBAC en servidor (`requireRoles`, `requireExactRole`, `requireModulePermission`) y roles RACI por ente.
 - Separación de funciones en capturas: capturador ≠ revisor.
 - Formalización con invitación HMAC de un solo uso y vinculación de dispositivo (`bound_device_id`).
 - Bloqueo por intentos fallidos; límites de tasa; CORS restringido.
 - Auditoría append-only con cadena de hashes; sellos inmutables encadenados con Merkle RFC 6962.
-- Cabeceras de seguridad (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP; HSTS/CSP en producción).
+- Cabeceras de seguridad (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy`, CORP; COOP/HSTS solo sobre HTTPS; CSP en producción).
 
 ## 2. Controles ausentes o parciales
 
