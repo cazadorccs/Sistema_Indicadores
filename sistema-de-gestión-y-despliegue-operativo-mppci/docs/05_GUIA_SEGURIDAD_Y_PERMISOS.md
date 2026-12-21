@@ -48,6 +48,7 @@ Matriz completa: [SEGURIDAD_ACCESOS.md](SEGURIDAD_ACCESOS.md) §2 y §9.
 - La formalización exige cédula normalizada (`V-`/`E-`), teléfono y foto; el `bound_device_id` es opcional y no bloquea ingresos posteriores. Rechaza cédulas duplicadas y usuarios ya formalizados.
 - Las solicitudes públicas aprobadas (`/admin/registration-requests/approve`) crean una cuenta `ENROLADO` habilitada para iniciar sesión con la contraseña definida en la solicitud; **no** generan código de invitación.
 - El alta administrativa directa (`POST /api/v1/admin/users`, solo `SUPER_ADMIN` + CSRF) crea la cuenta `PRECARGADO` con ente, rol, nivel de acceso y permisos validados; genera invitación y admite una contraseña provisional opcional de mínimo 10 caracteres cifrada con scrypt, que debe reemplazarse al formalizar. La acción se audita como `USER_CREATED_BY_ADMIN`.
+- La edición administrativa directa (`PUT /api/v1/admin/users/:userId`, solo `SUPER_ADMIN` + CSRF) actualiza datos, ente, rol de sistema, rol RACI, estado, nivel de acceso y permisos en SQLite. Si cambian atributos de seguridad revoca todas las sesiones del usuario editado y registra `USER_UPDATED_BY_ADMIN`; no permite alterar los propios privilegios desde la misma sesión ni dejar el sistema sin un `SUPER_ADMIN` activo.
 
 ## 4. Secretos y datos sensibles
 

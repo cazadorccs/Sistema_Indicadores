@@ -2335,6 +2335,224 @@ export class SqliteStore {
     };
   }
 
+  /**
+   * Edición administrativa persistente de un funcionario. No modifica la
+   * contraseña (se gestiona con adminSetPassword) ni el enrolamiento.
+   * Informa si cambiaron atributos de seguridad para revocar sesiones activas.
+   */
+  static adminUpdateUser(
+    userId: string,
+    params: {
+      enteAdscrito?: string;
+      nombre?: string;
+      apellido?: string;
+      cedula?: string;
+      email?: string;
+      telefono?: string;
+      telegram?: string;
+      cargo?: string;
+      dependencia?: string;
+      rolSistema?: string;
+      raciRole?: string;
+      estado?: string;
+      nivelAcceso?: string;
+      permisosModulos?: string[];
+    },
+    actorId?: string
+  ): {
+    success: boolean;
+    message: string;
+    user?: any;
+    securityChanged?: boolean;
+    changedFields?: string[];
+  } {
+    this.seedUsuariosIfEmpty();
+    const id = String(userId || '').trim();
+    const current = db.prepare('SELECT * FROM usuarios_institucionales WHERE id = ?').get(id) as any;
+    if (!current) {
+      return { success: false, message: 'Funcionario no encontrado.' };
+    }
+
+    const ente = getProvisioningEnte(String(params.enteAdscrito ?? current.ente_adscrito ?? '').trim());
+    if (!ente) {
+      return { success: false, message: 'El ente seleccionado no está habilitado para alta administrativa.' };
+    }
+
+    const nombre = String(params.nombre ?? current.nombre ?? '').trim();
+    const apellido = String(params.apellido ?? current.apellido ?? '').trim();
+    const cargo = String(params.cargo ?? current.cargo ?? '').trim();
+    const email = String(params.email ?? current.email ?? '').trim().toLowerCase();
+    const telefono = String(params.telefono ?? current.telefono ?? '').trim();
+    const cedula = normalizeCedula(params.cedula ?? current.cedula);
+
+    if (!nombre || !apellido || !cargo) {
+      return { success: false, message: 'Complete nombre, apellido y cargo.' };
+    }
+    if (!cedula) {
+      return { success: false, message: 'La cédula debe tener el formato V-12345678 o E-12345678.' };
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { success: false, message: 'Ingrese un correo electrónico válido.' };
+    }
+    if (telefono.replace(/\D/g, '').length < 7) {
+      return { success: false, message: 'Ingrese un teléfono de contacto válido.' };
+    }
+
+    const rolSistema = String(params.rolSistema ?? current.rol_sistema ?? '').trim();
+    if (!ADMIN_ALLOWED_SYSTEM_ROLES.has(rolSistema)) {
+      return { success: false, message: 'El rol de sistema seleccionado no es válido.' };
+    }
+
+    const raciRole = String(params.raciRole ?? current.raci_role ?? '').trim();
+    if (!ADMIN_ALLOWED_RACI_ROLES.has(raciRole)) {
+      return { success: false, message: 'El rol RACI seleccionado no es válido.' };
+    }
+
+    const estado = String(params.estado ?? current.estado ?? '').trim();
+    if (!ADMIN_ALLOWED_STATES.has(estado)) {
+      return { success: false, message: 'El estado de cuenta seleccionado no es válido.' };
+    }
+
+    const nivelAcceso = String(params.nivelAcceso ?? current.nivel_acceso ?? '').trim();
+    if (!ADMIN_ALLOWED_ACCESS_LEVELS.has(nivelAcceso)) {
+      return { success: false, message: 'El nivel de acceso seleccionado no es válido.' };
+    }
+
+    const currentPermissions = (() => {
+      try {
+        const parsed = JSON.parse(current.permisos_modulos || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    })();
+    if (params.permisosModulos !== undefined && !Array.isArray(params.permisosModulos)) {
+      return { success: false, message: 'La lista de permisos por módulo no es válida.' };
+    }
+    const permisosModulos: string[] = Array.from(
+      new Set(
+        (params.permisosModulos !== undefined ? params.permisosModulos : currentPermissions)
+          .map(modulo => String(modulo || '').trim())
+          .filter(Boolean)
+      )
+    );
+    if (permisosModulos.some(modulo => !ADMIN_ALLOWED_MODULES.has(modulo))) {
+      return { success: false, message: 'La lista de permisos contiene un módulo no reconocido.' };
+    }
+
+    const duplicate = db.prepare(`
+      SELECT id FROM usuarios_institucionales
+      WHERE id <> ? AND (lower(email) = lower(?) OR lower(cedula) = lower(?))
+    `).get(id, email, cedula) as { id: string } | undefined;
+    if (duplicate) {
+      return {
+        success: false,
+        message: 'Ya existe otra cuenta con ese correo o cédula. Revise el directorio antes de guardar.'
+      };
+    }
+
+    const securityFields = [
+      'ente_adscrito',
+      'rol_sistema',
+      'raci_role',
+      'estado',
+      'nivel_acceso',
+      'permisos_modulos'
+    ];
+    const canonicalPerms = (values: string[]) => JSON.stringify([...values].sort());
+    const changedFields: string[] = [];
+    if (String(current.nombre || '') !== nombre) changedFields.push('nombre');
+    if (String(current.apellido || '') !== apellido) changedFields.push('apellido');
+    if (String(current.cedula || '') !== cedula) changedFields.push('cedula');
+    if (String(current.email || '') !== email) changedFields.push('email');
+    if (String(current.telefono || '') !== telefono) changedFields.push('telefono');
+    if (String(current.telegram || '') !== String(params.telegram ?? current.telegram ?? '').trim()) changedFields.push('telegram');
+    if (String(current.ente_adscrito || '') !== ente.id) changedFields.push('ente_adscrito');
+    if (String(current.cargo || '') !== cargo) changedFields.push('cargo');
+    if (String(current.dependencia || '') !== (String(params.dependencia ?? current.dependencia ?? '').trim() || ente.nombre)) changedFields.push('dependencia');
+    if (String(current.rol_sistema || '') !== rolSistema) changedFields.push('rol_sistema');
+    if (String(current.raci_role || '') !== raciRole) changedFields.push('raci_role');
+    if (String(current.estado || '') !== estado) changedFields.push('estado');
+    if (String(current.nivel_acceso || '') !== nivelAcceso) changedFields.push('nivel_acceso');
+    if (canonicalPerms(currentPermissions) !== canonicalPerms(permisosModulos)) changedFields.push('permisos_modulos');
+
+    const securityChanged = changedFields.some(field => securityFields.includes(field));
+
+    if (actorId && String(actorId) === id && securityChanged) {
+      return {
+        success: false,
+        message: 'No puede modificar sus propios privilegios o estado desde esta sesión. Solicite el cambio a otro SUPER_ADMIN.'
+      };
+    }
+
+    if (
+      String(current.rol_sistema || '') === 'SUPER_ADMIN' &&
+      String(current.estado || '') === 'ACTIVO' &&
+      (rolSistema !== 'SUPER_ADMIN' || estado !== 'ACTIVO')
+    ) {
+      const others = db.prepare(`
+        SELECT COUNT(*) AS count FROM usuarios_institucionales
+        WHERE rol_sistema = 'SUPER_ADMIN' AND estado = 'ACTIVO' AND id <> ?
+      `).get(id) as { count: number };
+      if (!others || Number(others.count) === 0) {
+        return {
+          success: false,
+          message: 'Debe permanecer al menos un SUPER_ADMIN activo en el sistema.'
+        };
+      }
+    }
+
+    const telegram = String(params.telegram ?? current.telegram ?? '').trim() || null;
+    const dependencia =
+      String(params.dependencia ?? current.dependencia ?? '').trim() || ente.nombre;
+
+    withTransaction(() => {
+      db.prepare(`
+        UPDATE usuarios_institucionales
+        SET cedula = ?,
+            nombre = ?,
+            apellido = ?,
+            email = ?,
+            telefono = ?,
+            telegram = ?,
+            ente_adscrito = ?,
+            cargo = ?,
+            dependencia = ?,
+            rol_sistema = ?,
+            raci_role = ?,
+            estado = ?,
+            nivel_acceso = ?,
+            permisos_modulos = ?,
+            updated_at = datetime('now')
+        WHERE id = ?
+      `).run(
+        cedula,
+        nombre,
+        apellido,
+        email,
+        telefono,
+        telegram,
+        ente.id,
+        cargo,
+        dependencia,
+        rolSistema,
+        raciRole,
+        estado,
+        nivelAcceso,
+        JSON.stringify(permisosModulos),
+        id
+      );
+    });
+
+    return {
+      success: true,
+      message: `Funcionario ${nombre} ${apellido} actualizado correctamente.`,
+      user: this.getUsuarioByIdentifier(id),
+      securityChanged,
+      changedFields
+    };
+  }
+
   static rejectRegistrationRequest(
     requestId: string,
     reviewerId: string,

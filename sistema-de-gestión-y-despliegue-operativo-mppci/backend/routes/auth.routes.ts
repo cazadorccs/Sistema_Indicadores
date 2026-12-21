@@ -691,6 +691,115 @@ authRouter.post(
 );
 
 /**
+ * Gestión Administrativa: edición persistente de un funcionario existente.
+ * No cambia contraseña ni enrolamiento; si cambian atributos de seguridad
+ * revoca las sesiones activas del usuario editado.
+ */
+authRouter.put(
+  ['/admin/users/:userId', '/v1/admin/users/:userId'],
+  authenticateToken,
+  csrfProtection,
+  requireRoles('SUPER_ADMIN'),
+  (req: AuthenticatedRequest, res) => {
+    const userId = String(req.params.userId || '').trim();
+    if (!userId) {
+      return res.status(400).json({ success: false, message: 'Se requiere userId.' });
+    }
+
+    const {
+      enteAdscrito,
+      nombre,
+      apellido,
+      cedula,
+      email,
+      telefono,
+      telegram,
+      cargo,
+      dependencia,
+      rolSistema,
+      raciRole,
+      estado,
+      nivelAcceso,
+      permisosModulos
+    } = req.body || {};
+
+    const result = withTransaction(() => {
+      const updated = SqliteStore.adminUpdateUser(
+        userId,
+        {
+          enteAdscrito,
+          nombre,
+          apellido,
+          cedula,
+          email,
+          telefono,
+          telegram,
+          cargo,
+          dependencia,
+          rolSistema,
+          raciRole,
+          estado,
+          nivelAcceso,
+          permisosModulos
+        },
+        req.user?.sub
+      );
+
+      if (!updated.success || !updated.user) {
+        AuditService.logEvent({
+          eventType: 'USER_UPDATE_BY_ADMIN_REJECTED',
+          actorId: req.user?.sub,
+          actorRole: req.user?.rolSistema,
+          sessionId: req.session?.id,
+          entityType: 'usuario',
+          entityId: userId,
+          result: 'FAILURE',
+          details: { reason: updated.message }
+        });
+        return { ...updated, revokedSessions: 0 };
+      }
+
+      const revoked = updated.securityChanged
+        ? SessionService.revokeAllForUser(userId, 'profile_changed_by_admin')
+        : 0;
+
+      AuditService.logEvent({
+        eventType: 'USER_UPDATED_BY_ADMIN',
+        actorId: req.user?.sub,
+        actorRole: req.user?.rolSistema,
+        sessionId: req.session?.id,
+        entityType: 'usuario',
+        entityId: userId,
+        result: 'SUCCESS',
+        details: {
+          changedFields: updated.changedFields || [],
+          securityChanged: Boolean(updated.securityChanged),
+          revokedSessions: revoked
+        }
+      });
+
+      return { ...updated, revokedSessions: revoked };
+    });
+
+    if (!result.success || !result.user) {
+      const status = /no encontrado/i.test(result.message) ? 404 : 400;
+      return res.status(status).json(result);
+    }
+
+    return res.json({
+      success: true,
+      message: result.securityChanged
+        ? `${result.message} Se revocaron ${result.revokedSessions} sesión(es) para aplicar los cambios.`
+        : result.message,
+      user: toPublicUser(result.user),
+      changedFields: result.changedFields || [],
+      securityChanged: Boolean(result.securityChanged),
+      revokedSessions: result.revokedSessions || 0
+    });
+  }
+);
+
+/**
  * Gestión Administrativa: asignaciones RACI por ente (varias personas y roles
  * coexistentes en un mismo ente adscrito).
  */

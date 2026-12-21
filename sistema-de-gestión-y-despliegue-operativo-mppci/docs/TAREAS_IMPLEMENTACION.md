@@ -262,3 +262,15 @@ pie title Avance del Roadmap
 - [x] **T-16.7:** Pruebas `tests/security/login-without-device-binding.test.ts` y `tests/security/registration-requests.test.ts`; suite total 165 pruebas / 31 suites.
 - [x] **T-16.9:** Verificación de que un `SUPER_ADMIN` puede crear otro `SUPER_ADMIN`, formalizarlo, iniciar sesión y crear nuevos usuarios `SUPER_ADMIN` (`tests/security/admin-user-creation.test.ts`).
 - [x] **T-16.8:** Documentación y decisión en `docs/adr/ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md`, `SEGURIDAD_ACCESOS.md`, OpenAPI y manuales.
+
+---
+
+### Fase 17: Edición Persistente de Usuarios y Validación de Fotografía (Completada con Éxito)
+- [x] **T-17.1:** Endpoint `PUT /api/v1/admin/users/:userId` (SUPER_ADMIN + CSRF) y método `SqliteStore.adminUpdateUser`.
+- [x] **T-17.2:** Persistencia de datos, ente, rol de sistema, rol RACI, estado, nivel de acceso y permisos por módulo.
+- [x] **T-17.3:** Revocación de sesiones del usuario editado al cambiar atributos de seguridad y auditoría `USER_UPDATED_BY_ADMIN`/`USER_UPDATE_BY_ADMIN_REJECTED`.
+- [x] **T-17.4:** Protección contra autoprivilegio y contra dejar el sistema sin `SUPER_ADMIN` activo.
+- [x] **T-17.5:** Modal **Editar Usuario y Permisos** conectado al endpoint y actualización del directorio desde la respuesta del servidor.
+- [x] **T-17.6:** Validación `isValidProfileImageUrl()` en `src/utils/profileImage.ts`; fotos inválidas muestran avatar de iniciales sin `ERR_INVALID_URL`.
+- [x] **T-17.7:** Pruebas `tests/security/admin-user-creation.test.ts` y `tests/unit/profile-image.test.ts`; suite total 169 pruebas / 32 suites.
+- [x] **T-17.8:** Decisión registrada en `docs/adr/ADR-0017-edicion-persistente-de-usuarios.md`, OpenAPI y manuales.

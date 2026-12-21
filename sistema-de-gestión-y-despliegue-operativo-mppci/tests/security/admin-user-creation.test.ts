@@ -279,6 +279,112 @@ describe('Alta administrativa directa de funcionarios', () => {
     assert.strictEqual(secondRow.rol_sistema, 'SUPER_ADMIN');
   });
 
+  test('API: actualiza rol/permisos de forma persistente, revoca sesiones y audita', async () => {
+    const adminToken = sessionToken();
+    const created = await fetch(`${baseUrl}/api/v1/admin/users`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`
+      },
+      body: JSON.stringify(userData('16'))
+    });
+    assert.strictEqual(created.status, 201);
+    const createdBody = await created.json();
+    const targetId = createdBody.user.id as string;
+
+    const targetSession = SessionService.createSession({
+      userId: targetId,
+      scope: 'session',
+      ttlSeconds: 3600
+    });
+
+    const updated = await fetch(`${baseUrl}/api/v1/admin/users/${encodeURIComponent(targetId)}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`
+      },
+      body: JSON.stringify({
+        enteAdscrito: 'CEBAC',
+        nombre: 'Funcionario',
+        apellido: 'Actualizado',
+        cedula: 'V-444444416',
+        email: 'alta16@admin-alta-test.invalid',
+        telefono: '+58 412 4444416',
+        telegram: '@actualizado',
+        cargo: 'Coordinador de Sistemas',
+        dependencia: 'CEBAC',
+        rolSistema: 'SUPER_ADMIN',
+        raciRole: 'AUDITOR_CONTRALOR',
+        estado: 'ACTIVO',
+        nivelAcceso: 'ADMIN_TOTAL',
+        permisosModulos: ['GESTION_USUARIOS', 'DOCUMENTACION', 'AUDITORIA_RACI']
+      })
+    });
+    const updatedBody = await updated.json();
+    assert.strictEqual(updated.status, 200, JSON.stringify(updatedBody));
+    assert.strictEqual(updatedBody.success, true);
+    assert.strictEqual(updatedBody.user.rolSistema, 'SUPER_ADMIN');
+    assert.strictEqual(updatedBody.user.nivelAcceso, 'ADMIN_TOTAL');
+    assert.deepStrictEqual(updatedBody.user.permisosModulos, [
+      'GESTION_USUARIOS',
+      'DOCUMENTACION',
+      'AUDITORIA_RACI'
+    ]);
+    assert.strictEqual(updatedBody.securityChanged, true);
+    assert.ok(updatedBody.revokedSessions >= 1, 'Debe revocar al menos la sesión activa del usuario editado');
+
+    const row = db.prepare('SELECT * FROM usuarios_institucionales WHERE id = ?').get(targetId) as any;
+    assert.strictEqual(row.rol_sistema, 'SUPER_ADMIN');
+    assert.strictEqual(row.apellido, 'Actualizado');
+    assert.strictEqual(row.nivel_acceso, 'ADMIN_TOTAL');
+    assert.deepStrictEqual(JSON.parse(row.permisos_modulos), [
+      'GESTION_USUARIOS',
+      'DOCUMENTACION',
+      'AUDITORIA_RACI'
+    ]);
+
+    const sessionCheck = SessionService.validateSession(targetSession.jti);
+    assert.strictEqual(sessionCheck.valid, false, 'La sesión del usuario editado debe quedar revocada');
+
+    const audit = db.prepare(`
+      SELECT * FROM audit_events
+      WHERE event_type = 'USER_UPDATED_BY_ADMIN' AND entity_id = ?
+      ORDER BY id DESC LIMIT 1
+    `).get(targetId) as any;
+    assert.ok(audit, 'Debe registrarse auditoría de la edición administrativa');
+  });
+
+  test('Un SUPER_ADMIN no puede modificar sus propios privilegios desde la misma sesión', async () => {
+    const adminToken = sessionToken();
+    const response = await fetch(`${baseUrl}/api/v1/admin/users/USR-001`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`
+      },
+      body: JSON.stringify({
+        enteAdscrito: 'VSCC',
+        nombre: 'Admin',
+        apellido: 'Demo',
+        cedula: 'V-90000001',
+        email: 'admin@test.invalid',
+        telefono: '+58 412 0000000',
+        cargo: 'Administrador',
+        dependencia: 'VSCC',
+        rolSistema: 'SALA_OPERATIVA_ENTE',
+        raciRole: 'DIRECTOR_OPERACIONES',
+        estado: 'ACTIVO',
+        nivelAcceso: 'CAPTURA_EDICION',
+        permisosModulos: ['DASHBOARD']
+      })
+    });
+    assert.strictEqual(response.status, 400);
+    const body = await response.json();
+    assert.match(String(body.message || body.error), /propios privilegios/i);
+  });
+
   test('API: solo SUPER_ADMIN con sesión puede crear funcionarios y audita el alta', async () => {
     const anonymous = await fetch(`${baseUrl}/api/v1/admin/users`, {
       method: 'POST',

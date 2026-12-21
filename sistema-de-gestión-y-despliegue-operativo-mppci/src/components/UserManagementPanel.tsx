@@ -54,6 +54,7 @@ import {
 import { SYSTEM_ROLES_DATA, INITIAL_USERS, MODULE_LABELS_MAP } from '../data/usersData';
 import { ENTES_MIPCCI } from '../data/mockData';
 import { ENTE_ROLE_OPTIONS, getEnteRoleOption } from '../utils/capturePermissions';
+import { isValidProfileImageUrl } from '../utils/profileImage';
 
 interface UserManagementPanelProps {
   currentRole: RACIRole;
@@ -465,37 +466,6 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
       return;
     }
 
-    if (editingUser) {
-      // Update
-      const updated = users.map(u => {
-        if (u.id === editingUser.id) {
-          return {
-            ...u,
-            ...formData,
-            nombre: formData.nombre!,
-            apellido: formData.apellido!,
-            cedula: formData.cedula!,
-            email: formData.email!,
-            telefono: formData.telefono || u.telefono,
-            enteAdscrito: formData.enteAdscrito || u.enteAdscrito,
-            cargo: formData.cargo || u.cargo,
-            dependencia: formData.dependencia || u.dependencia,
-            rolSistema: formData.rolSistema || u.rolSistema,
-            raciRole: formData.raciRole || u.raciRole,
-            estado: formData.estado || u.estado,
-            nivelAcceso: formData.nivelAcceso || u.nivelAcceso,
-            permisosModulos: formData.permisosModulos || u.permisosModulos,
-            dobleFactorAuth: formData.dobleFactorAuth ?? u.dobleFactorAuth
-          } as UserAccount;
-        }
-        return u;
-      });
-      setUsers(updated);
-      showToast(`Usuario ${formData.nombre} ${formData.apellido} actualizado exitosamente.`);
-      setIsCreateModalOpen(false);
-      return;
-    }
-
     if (!formData.enteAdscrito || !formData.cargo) {
       showToast('Complete ente adscrito y cargo.', 'error');
       return;
@@ -506,13 +476,48 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
       return;
     }
 
-    if (newUserPassword && newUserPassword.length < 10) {
+    if (!editingUser && newUserPassword && newUserPassword.length < 10) {
       showToast('La contraseña provisional debe tener al menos 10 caracteres.', 'error');
       return;
     }
 
     setIsSavingUser(true);
     try {
+      if (editingUser) {
+        const response = await fetch(`/api/v1/admin/users/${encodeURIComponent(editingUser.id)}`, {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            enteAdscrito: formData.enteAdscrito,
+            nombre: formData.nombre,
+            apellido: formData.apellido,
+            cedula: formData.cedula,
+            email: formData.email,
+            telefono: formData.telefono,
+            telegram: formData.telegram || '',
+            cargo: formData.cargo,
+            dependencia: formData.dependencia || undefined,
+            rolSistema: formData.rolSistema,
+            raciRole: formData.raciRole,
+            estado: formData.estado,
+            nivelAcceso: formData.nivelAcceso,
+            permisosModulos: formData.permisosModulos || []
+          })
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok || !data.success || !data.user) {
+          showToast(data.error || data.message || 'No fue posible actualizar el funcionario.', 'error');
+          return;
+        }
+
+        setUsers(prev => prev.map(u => (u.id === data.user.id ? data.user : u)));
+        showToast(data.message || `Usuario ${data.user.nombre} ${data.user.apellido} actualizado exitosamente.`, 'success');
+        setIsCreateModalOpen(false);
+        return;
+      }
+
       const response = await fetch('/api/v1/admin/users', {
         method: 'POST',
         credentials: 'same-origin',
@@ -557,7 +562,12 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
         });
       }
     } catch {
-      showToast('Error de conexión al registrar el funcionario.', 'error');
+      showToast(
+        editingUser
+          ? 'Error de conexión al actualizar el funcionario.'
+          : 'Error de conexión al registrar el funcionario.',
+        'error'
+      );
     } finally {
       setIsSavingUser(false);
     }
@@ -1198,7 +1208,7 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
                           {/* User Avatar + Name */}
                           <td className="py-3 px-4">
                             <div className="flex items-center space-x-3">
-                              {user.fotoPerfilUrl ? (
+                              {isValidProfileImageUrl(user.fotoPerfilUrl) ? (
                                 <img 
                                   src={user.fotoPerfilUrl} 
                                   alt={user.nombre} 
@@ -2252,7 +2262,9 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
                   <Check className="w-4 h-4" />
                   <span>
                     {isSavingUser
-                      ? 'Registrando...'
+                      ? editingUser
+                        ? 'Guardando...'
+                        : 'Registrando...'
                       : editingUser
                         ? 'Guardar Cambios'
                         : 'Registrar Funcionario'}

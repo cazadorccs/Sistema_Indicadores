@@ -247,6 +247,59 @@ paths:
         '400': { $ref: '#/components/responses/ErrorResponse' }
         '401': { $ref: '#/components/responses/ErrorResponse' }
         '403': { $ref: '#/components/responses/ErrorResponse' }
+  /api/v1/admin/users/{userId}:
+    put:
+      tags: [Administración]
+      summary: Actualiza datos, rol, estado y permisos de un funcionario (persistente)
+      description: Solo SUPER_ADMIN + CSRF. No cambia contraseña ni enrolamiento. Si cambian atributos de seguridad revoca las sesiones del usuario editado. Un administrador no puede modificar sus propios privilegios desde su sesión y debe permanecer al menos un SUPER_ADMIN activo.
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enteAdscrito: { type: string }
+                nombre: { type: string }
+                apellido: { type: string }
+                cedula: { type: string }
+                email: { type: string, format: email }
+                telefono: { type: string }
+                telegram: { type: string }
+                cargo: { type: string }
+                dependencia: { type: string }
+                rolSistema: { type: string }
+                raciRole: { type: string }
+                estado: { type: string }
+                nivelAcceso: { type: string }
+                permisosModulos:
+                  type: array
+                  items: { type: string }
+      responses:
+        '200':
+          description: Funcionario actualizado en SQLite; incluye sesiones revocadas si cambiaron atributos de seguridad
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  user: { $ref: '#/components/schemas/PublicUser' }
+                  changedFields:
+                    type: array
+                    items: { type: string }
+                  securityChanged: { type: boolean }
+                  revokedSessions: { type: integer }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '404': { $ref: '#/components/responses/ErrorResponse' }
   /api/v1/admin/ente-assignments:
     get:
       tags: [Administración]

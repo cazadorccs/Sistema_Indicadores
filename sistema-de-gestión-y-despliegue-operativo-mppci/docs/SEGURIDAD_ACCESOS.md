@@ -149,6 +149,7 @@ La Fase 0 implementó los siguientes controles:
 - La solicitud queda en `solicitudes_registro` con estado `PENDIENTE`; la contraseña se almacena como hash/sal scrypt y nunca se devuelve en el listado administrativo.
 - El administrador la revisa en **Gestión de Usuarios → Solicitudes de Registro** y puede aprobar o rechazar.
 - **Alta directa de funcionario:** el formulario “Nuevo Usuario” llama a `POST /api/v1/admin/users`, valida ente/rol/permisos, crea la cuenta `PRECARGADO`, emite una invitación de un solo uso y admite una contraseña provisional opcional (scrypt) que el funcionario debe cambiar al formalizar.
+- **Edición de funcionario:** `PUT /api/v1/admin/users/:userId` persiste datos, ente, rol de sistema, rol RACI, estado, nivel de acceso y permisos; revoca sesiones del usuario si cambian atributos de seguridad y audita `USER_UPDATED_BY_ADMIN`. No permite que un administrador modifique sus propios privilegios ni dejar el sistema sin `SUPER_ADMIN` activo.
 - **Solicitudes de Registro:** aprobar crea una cuenta `ACTIVO` + `ENROLADO` con la contraseña definida en la solicitud, derivada del eje del ente, **sin código de invitación**. Solo las cuentas `PRECARGADO` (precargas existentes y altas de `SUPER_ADMIN`) usan código de formalización.
 - El código de invitación se muestra **una sola vez** al administrador y se anexa a `backend/data/invitaciones_formalizacion.csv` (ignorado por Git).
 - Límites: 30/min para el catálogo de entes y 5/min para el envío de solicitudes.

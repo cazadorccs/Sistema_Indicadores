@@ -18,7 +18,7 @@
 ## 2. Gestión de usuarios
 
 La UI **Gestión de Usuarios y Roles Institucionales** (`UserManagementPanel.tsx`) incluye:
-- **Directorio:** búsqueda/filtros, badges de rol y enrolamiento, acciones de cambio de contraseña y reset a precargado mediante API administrativa.
+- **Directorio:** búsqueda/filtros, badges de rol y enrolamiento, acciones de cambio de contraseña, reset a precargado y **Editar Usuario y Permisos** mediante API administrativa persistente (`PUT /api/v1/admin/users/:userId`). Los cambios de rol, estado, nivel de acceso, ente o permisos se guardan en SQLite, se auditan (`USER_UPDATED_BY_ADMIN`) y revocan las sesiones del usuario editado. Un administrador no puede modificar sus propios privilegios desde su sesión y debe permanecer al menos un `SUPER_ADMIN` activo. Las fotos de perfil con URL inválida se sustituyen por el avatar de iniciales.
 - **Nuevo Usuario / Registrar Nuevo Funcionario:** alta administrativa real mediante `POST /api/v1/admin/users` (solo `SUPER_ADMIN` + CSRF). Crea la cuenta en estado `PRECARGADO`, permite elegir ente, rol de sistema, rol RACI, nivel de acceso y permisos por módulo, y opcionalmente asigna una **contraseña provisional** (mínimo 10 caracteres, scrypt). También genera y muestra una sola vez el código de invitación de formalización.
 - **Solicitudes de Registro:** aprobar/rechazar solicitudes públicas. El formulario incluye contraseña (mínimo 10 caracteres); al aprobar se crea una cuenta `ENROLADO` habilitada para iniciar sesión, sin código de invitación.
 - **Códigos de formalización:** quedan reservados para cuentas `PRECARGADO` (precargas existentes y altas directas de `SUPER_ADMIN`), que sí generan invitación de un solo uso.

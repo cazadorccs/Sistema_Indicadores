@@ -30,6 +30,7 @@ Cada decisión arquitectónica relevante se registra en un archivo numerado secu
 | [ADR-0014](ADR-0014-operacion-http-sin-tls.md) | Operación por HTTP sin TLS para `sgdo.mippci.gob.ve` | Aceptado |
 | [ADR-0015](ADR-0015-alta-administrativa-de-funcionarios.md) | Alta administrativa directa de funcionarios con invitación y contraseña provisional | Aceptado |
 | [ADR-0016](ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md) | Login sin bloqueo por dispositivo y registro público directo sin invitación | Aceptado |
+| [ADR-0017](ADR-0017-edicion-persistente-de-usuarios.md) | Edición administrativa persistente de usuarios y validación de fotografía | Aceptado |
 
 ## Cómo crear un nuevo ADR
 

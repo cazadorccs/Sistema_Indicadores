@@ -38,6 +38,7 @@ Se aplicó el prompt maestro mejorado (ver [INVENTARIO_PROMPTS_CLAVE.md](INVENTA
 | Operación HTTP sin TLS en `sgdo.mippci.gob.ve` | `backend/config/env.ts`, `backend/utils/cookies.ts`, `backend/app.ts`, `deploy/`, `tests/security/cookie-csrf.test.ts` | [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md), [deploy/README.md](../deploy/README.md) |
 | Alta administrativa real de funcionarios | `POST /api/v1/admin/users`, `SqliteStore.adminCreatePreloadedUser`, `UserManagementPanel.tsx`, `tests/security/admin-user-creation.test.ts` | [ADR-0015](adr/ADR-0015-alta-administrativa-de-funcionarios.md), [09_MANUAL_DE_ADMINISTRACION.md](09_MANUAL_DE_ADMINISTRACION.md) |
 | Login sin bloqueo por dispositivo y registro público directo | `backend/routes/auth.routes.ts`, `backend/db/sqliteStore.ts`, `backend/db/database.ts` (migración `008`), `RegistrationRequestModal.tsx`, `tests/security/login-without-device-binding.test.ts`, `tests/security/registration-requests.test.ts` | [ADR-0016](adr/ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md), [SEGURIDAD_ACCESOS.md](SEGURIDAD_ACCESOS.md) |
+| Edición persistente de usuarios y validación de foto | `PUT /api/v1/admin/users/:userId`, `SqliteStore.adminUpdateUser`, `UserManagementPanel.tsx`, `src/utils/profileImage.ts`, `tests/security/admin-user-creation.test.ts`, `tests/unit/profile-image.test.ts` | [ADR-0017](adr/ADR-0017-edicion-persistente-de-usuarios.md), [09_MANUAL_DE_ADMINISTRACION.md](09_MANUAL_DE_ADMINISTRACION.md) |
 
 ## 4. Evidencia de pruebas ejecutadas
 
@@ -62,6 +63,11 @@ Se aplicó el prompt maestro mejorado (ver [INVENTARIO_PROMPTS_CLAVE.md](INVENTA
 | `npx tsc --noEmit` | Sin errores | 2026-12-21 |
 | `npm test` | 165 pruebas / 31 suites, 0 fallos (100% PASS) | 2026-12-21 |
 | `npm run quality-gate` | Aprobado (login sin dispositivo y registro público directo) | 2026-12-21 |
+| `npm run build` | Build frontend + `dist/server.cjs` correcto | 2026-12-21 |
+| `npm audit --omit=dev --audit-level=high` | Sin vulnerabilidades altas/críticas; 5 moderadas preexistentes | 2026-12-21 |
+| `npx tsc --noEmit` | Sin errores | 2026-12-21 |
+| `npm test` | 169 pruebas / 32 suites, 0 fallos (100% PASS) | 2026-12-21 |
+| `npm run quality-gate` | Aprobado (edición persistente de usuarios y validación de foto) | 2026-12-21 |
 | `npm run build` | Build frontend + `dist/server.cjs` correcto | 2026-12-21 |
 | `npm audit --omit=dev --audit-level=high` | Sin vulnerabilidades altas/críticas; 5 moderadas preexistentes | 2026-12-21 |
 
@@ -126,3 +132,10 @@ Se aplicó el prompt maestro mejorado (ver [INVENTARIO_PROMPTS_CLAVE.md](INVENTA
 - **Pruebas:** `tests/security/login-without-device-binding.test.ts` y `tests/security/registration-requests.test.ts`. Verificación adicional en `tests/security/admin-user-creation.test.ts`: un `SUPER_ADMIN` crea otro `SUPER_ADMIN`, este formaliza, inicia sesión y crea nuevos usuarios `SUPER_ADMIN`.
 - **Skills cargadas:** `archify` y `best-practices` para planificación y revisión de seguridad antes de implementar.
 - **Decisión:** [ADR-0016](adr/ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md).
+
+## 12. Edición persistente de roles y validación de fotografía (2026-12-21)
+
+- **Problema corregido:** “Editar Usuario y Permisos” solo modificaba `users` en estado local de React; los cambios de rol/permisos no persistían. Además una `fotoPerfilUrl` truncada producía `ERR_INVALID_URL` en el directorio.
+- **Implementación:** `PUT /api/v1/admin/users/:userId` (SUPER_ADMIN + CSRF), `SqliteStore.adminUpdateUser` con validación y auditoría; revocación de sesiones del usuario editado si cambian atributos de seguridad; bloqueo de autoprivilegio y del último `SUPER_ADMIN` activo; modal conectado a la API; `isValidProfileImageUrl()` en `src/utils/profileImage.ts` con avatar de iniciales como respaldo.
+- **Pruebas:** `tests/security/admin-user-creation.test.ts` (persistencia de rol/permisos, revocación de sesiones, auditoría y autoprotección) y `tests/unit/profile-image.test.ts`.
+- **Decisión:** [ADR-0017](adr/ADR-0017-edicion-persistente-de-usuarios.md).
