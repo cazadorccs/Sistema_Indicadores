@@ -1,9 +1,11 @@
 # ADR-0006: Registro Público de Cuentas No Precargadas con Aprobación Administrativa
 
 **Fecha:** 2026-12-09
-**Estado:** Aprobado
+**Estado:** Aprobado (aprobación directa sin invitación desde [ADR-0016](ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md))
 **Contexto Institucional:** Vicepresidencia Sectorial de Comunicación y Cultura (VSCC) — MIPPCI
 **Autores:** Equipo de Arquitectura e Ingeniería de Software
+
+> **Nota de vigencia (2026-12-21):** la solicitud pública sigue requiriendo aprobación administrativa, pero ahora incluye contraseña. Al aprobar se crea una cuenta `ENROLADO` habilitada para iniciar sesión directamente, sin código de invitación. Los códigos de formalización quedan reservados a cuentas `PRECARGADO` (precargas existentes y altas de `SUPER_ADMIN`). Ver [ADR-0016](ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md).
 
 ---
 

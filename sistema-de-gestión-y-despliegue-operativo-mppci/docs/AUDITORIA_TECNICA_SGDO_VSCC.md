@@ -8,6 +8,8 @@
 
 **Skills aplicadas:** `web-quality-audit`, `accessibility`, `best-practices`, `performance`, `core-web-vitals`, `seo`.
 
+> **Nota de actualización (2026-12-21):** esta auditoría describe el estado del 2026-12-08 y se conserva como evidencia histórica. Las correcciones posteriores están registradas en los ADRs 0012–0016 y en [11_BITACORA_AUDITORIA_Y_PROMPTS_SDD.md](11_BITACORA_AUDITORIA_Y_PROMPTS_SDD.md). En particular, el bloqueo por `bound_device_id` fue retirado por [ADR-0016](adr/ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md): el dispositivo queda como dato informativo y no bloquea el login.
+
 ---
 
 ## 1. Resumen ejecutivo
@@ -188,6 +190,8 @@ if (user.estatus_enrolamiento === 'ENROLADO' && user.bound_device_id) {
 Aunque `deviceMatch` sea `false`, el token se emite igualmente. La “vinculación criptográfica de dispositivo” es solo una advertencia en consola.
 
 **Corrección:** devolver 403 y exigir re-enrolamiento o aprobación administrativa; registrar el intento en auditoría.
+
+> **Estado vigente (2026-12-21):** por [ADR-0016](adr/ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md) se decidió lo contrario para la entrega operativa: el bloqueo por dispositivo fue retirado del login y el `bound_device_id` es informativo. El login valida contraseña, estado de cuenta y sesión; ver [SEGURIDAD_ACCESOS.md](SEGURIDAD_ACCESOS.md).
 
 ---
 
@@ -402,7 +406,7 @@ dist/assets/index-D53GQRxo.js
 - [x] Administración de usuarios restringida a `SUPER_ADMIN`.
 - [x] Respuestas de usuario sin `password_hash`, `password_salt`, `recovery_code` ni `recovery_token_exp`.
 - [x] Token temporal `formalization` de 15 minutos separado de la sesión operativa.
-- [x] Vinculación de dispositivo bloqueante.
+- [x] Bloqueo por dispositivo retirado por ADR-0016 (el dispositivo queda informativo; el login valida contraseña, estado y sesión).
 - [x] Bloqueo tras cinco intentos fallidos.
 - [x] Recuperación automática deshabilitada sin canal OTP seguro.
 - [x] Service Worker sin caché de `/api/*`.

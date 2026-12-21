@@ -1,9 +1,11 @@
 # ADR-0005: Formalización de Cuentas Precargadas por Invitación
 
 **Fecha:** 2026-12-09
-**Estado:** Aprobado
+**Estado:** Aprobado (parcialmente modificado por [ADR-0016](ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md))
 **Contexto Institucional:** Vicepresidencia Sectorial de Comunicación y Cultura (VSCC) — MIPPCI
 **Autores:** Equipo de Arquitectura e Ingeniería de Software
+
+> **Nota de vigencia (2026-12-21):** el flujo de invitación para cuentas `PRECARGADO` sigue vigente. Por [ADR-0016](ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md), el `bound_device_id` es informativo y ya no bloquea el login ni es obligatorio para formalizar.
 
 ---
 

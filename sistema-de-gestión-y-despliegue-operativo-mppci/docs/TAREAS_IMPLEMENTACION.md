@@ -166,6 +166,8 @@ pie title Avance del Roadmap
 - [x] **T-10.9:** Pruebas de registro, duplicados, aprobación, doble aprobación, rechazo y filtro por estado (`tests/security/registration-requests.test.ts`).
 - [x] **T-10.10:** Decisión registrada en `docs/adr/ADR-0006-registro-publico-con-aprobacion.md` y `docs/SEGURIDAD_ACCESOS.md`.
 
+> **Actualización 2026-12-21 (ADR-0016):** el registro público ahora solicita contraseña (mínimo 10 caracteres, scrypt) y al aprobar crea una cuenta `ENROLADO` habilitada para iniciar sesión directamente, sin invitación. Los códigos de formalización quedan reservados a cuentas `PRECARGADO` (precargas existentes y altas directas de `SUPER_ADMIN`). El login ya no bloquea por dispositivo.
+
 ---
 
 ### Fase 11: Plantilla Excel Filtrada por Ente y Validación de Importación (Completada con Éxito)
@@ -247,3 +249,15 @@ pie title Avance del Roadmap
 - [x] **T-15.10:** Portal documental servido en `/docs` con acceso exclusivo `SUPER_ADMIN` y botón **Documentación Institucional** en el menú lateral debajo de Gestión de Usuarios; prueba `tests/security/docs-access.test.ts`.
 - [x] **T-15.11:** Visor documental integrado en la SPA (`docs.routes.ts` + `DocsViewer.tsx`): `GET /api/v1/docs/list` y `GET /api/v1/docs/file` solo `SUPER_ADMIN`, render Markdown seguro, navegación entre documentos y bloqueo de path traversal.
 - [x] **T-15.12:** Vista inicial del visor documental con la portada nativa de `docs/index.html` (Constitución, Mapa y Estado), apertura de documentos en la disposición actual del visor y botón **Volver** al portal.
+
+---
+
+### Fase 16: Entrega Operativa — Login sin Dispositivo y Registro Público Directo (Completada con Éxito)
+- [x] **T-16.1:** Login sin bloqueo por dispositivo: eliminada la comparación de `bound_device_id` que devolvía `403 Dispositivo no autorizado` (`backend/routes/auth.routes.ts`).
+- [x] **T-16.2:** `boundDeviceId` opcional en formalización y en login; el dispositivo queda como dato informativo.
+- [x] **T-16.3:** Códigos de formalización reservados a cuentas `PRECARGADO` (precargas existentes y altas de `SUPER_ADMIN`); códigos existentes conservados.
+- [x] **T-16.4:** Solicitud pública con contraseña y confirmación (mínimo 10) en `RegistrationRequestModal.tsx`.
+- [x] **T-16.5:** Migración aditiva `008_registration_request_passwords` con `password_hash` y `password_salt` en `solicitudes_registro`.
+- [x] **T-16.6:** Aprobación de solicitud pública crea cuenta `ACTIVO` + `ENROLADO` con scrypt, sin invitación ni CSV; el listado administrativo no expone hashes/sales.
+- [x] **T-16.7:** Pruebas `tests/security/login-without-device-binding.test.ts` y `tests/security/registration-requests.test.ts`; suite total 164 pruebas / 31 suites.
+- [x] **T-16.8:** Documentación y decisión en `docs/adr/ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md`, `SEGURIDAD_ACCESOS.md`, OpenAPI y manuales.
