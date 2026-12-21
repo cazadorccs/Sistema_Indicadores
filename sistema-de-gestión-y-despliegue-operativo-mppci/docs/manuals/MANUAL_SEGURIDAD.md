@@ -9,7 +9,7 @@
 - CSRF de doble envío (`sgdo_csrf` + `X-CSRF-Token`) en mutaciones por cookie.
 - RBAC en servidor (`requireRoles`, `requireExactRole`, `requireModulePermission`) y roles RACI por ente.
 - Separación de funciones en capturas: capturador ≠ revisor.
-- Formalización con invitación HMAC de un solo uso y vinculación de dispositivo (`bound_device_id`).
+- Formalización con invitación HMAC de un solo uso para cuentas `PRECARGADO`; el `bound_device_id` es informativo y no bloquea el login. Las solicitudes públicas aprobadas inician sesión directamente con su contraseña.
 - Bloqueo por intentos fallidos; límites de tasa; CORS restringido.
 - Auditoría append-only con cadena de hashes; sellos inmutables encadenados con Merkle RFC 6962.
 - Cabeceras de seguridad (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy`, CORP; COOP/HSTS solo sobre HTTPS; CSP en producción).

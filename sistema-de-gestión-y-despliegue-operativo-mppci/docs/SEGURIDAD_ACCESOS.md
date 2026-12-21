@@ -70,7 +70,7 @@ La Fase 0 implementó los siguientes controles:
 - **RBAC administrativo:** el listado de usuarios, el cambio de contraseña y el re-enrolamiento exigen `SUPER_ADMIN`.
 - **Proyección pública de usuario:** las respuestas excluyen `password_hash`, `password_salt`, `recovery_code` y `recovery_token_exp`.
 - **Token de formalización:** los usuarios `PRECARGADO` reciben un token de 15 minutos con `scope=formalization`, inutilizable para operar el sistema.
-- **Vinculación de dispositivo:** un `bound_device_id` distinto produce `403`; no se emite sesión.
+- **Vinculación de dispositivo:** el `bound_device_id` se conserva como dato informativo del enrolamiento, pero **no bloquea el login**; un usuario `ENROLADO` puede ingresar con su contraseña desde cualquier equipo (ADR-0016).
 - **Bloqueo por intentos fallidos:** cinco intentos fallidos bloquean la cuenta.
 - **Recuperación deshabilitada:** no se devuelve ningún OTP al navegador hasta que exista entrega fuera de banda.
 - **Caché PWA sin datos operativos:** el Service Worker no cachea respuestas `/api/*` y purga cachés anteriores.
@@ -132,12 +132,12 @@ La Fase 0 implementó los siguientes controles:
 
 ## 7. Formalización de Cuentas Precargadas por Invitación
 
-- Las cuentas precargadas quedan en `PRECARGADO`, con `estado = ACTIVO`, sin contraseña, sin fotografía y con cédula provisional `PENDIENTE-*`.
+- Las cuentas `PRECARGADO` (precargas existentes y altas directas de `SUPER_ADMIN`) quedan con `estado = ACTIVO`, sin contraseña salvo que el administrador asigne una provisional, sin fotografía y con cédula provisional `PENDIENTE-*` cuando aplica.
 - El funcionario selecciona ente y nombre en el login, e ingresa un **código de invitación de un solo uso**.
 - El código se almacena como HMAC-SHA256 con `SERVER_SECRET`; nunca en texto plano. Vence a los 30 días y se marca como usado al formalizar.
 - `GET /api/v1/auth/preload/entes` solo devuelve `id`, nombre, apellido y cargo. No expone correo, cédula ni teléfono.
 - `POST /api/v1/auth/preload/verify` exige cuenta `PRECARGADO`, invitación vigente y no usada. Emite una sesión temporal `formalization` de 15 minutos en cookie `HttpOnly` y `SameSite=Strict`.
-- La formalización exige cédula y teléfono cuando la ficha está incompleta, valida el formato `V-12345678`/`E-12345678`, rechaza cédulas duplicadas y vincula el dispositivo.
+- La formalización exige cédula y teléfono cuando la ficha está incompleta, valida el formato `V-12345678`/`E-12345678`, rechaza cédulas duplicadas y ya no exige un dispositivo para poder iniciar sesión después.
 - Límites de intentos: 30/min para el listado y 10/min para la verificación.
 - El archivo `backend/data/invitaciones_formalizacion.csv` contiene los códigos en claro y está ignorado por Git; debe entregarse por un canal seguro y no versionarse.
 - Esta invitación **no sustituye** la verificación de identidad institucional ni una PKI. Si se pierde el archivo, deben regenerarse las invitaciones.
@@ -145,15 +145,15 @@ La Fase 0 implementó los siguientes controles:
 ## 8. Registro Público de Cuentas No Precargadas
 
 - El login ofrece **“Mi cuenta no está precargada: solicitar registro”**.
-- El formulario público pide ente, nombre, apellido, cédula, correo, teléfono y cargo. No crea acceso.
-- La solicitud queda en `solicitudes_registro` con estado `PENDIENTE`.
+- El formulario público pide ente, nombre, apellido, cédula, correo, teléfono, cargo y **contraseña (mínimo 10 caracteres)**. No crea acceso hasta la aprobación.
+- La solicitud queda en `solicitudes_registro` con estado `PENDIENTE`; la contraseña se almacena como hash/sal scrypt y nunca se devuelve en el listado administrativo.
 - El administrador la revisa en **Gestión de Usuarios → Solicitudes de Registro** y puede aprobar o rechazar.
 - **Alta directa de funcionario:** el formulario “Nuevo Usuario” llama a `POST /api/v1/admin/users`, valida ente/rol/permisos, crea la cuenta `PRECARGADO`, emite una invitación de un solo uso y admite una contraseña provisional opcional (scrypt) que el funcionario debe cambiar al formalizar.
-- **Solicitudes de Registro:** aprobar/rechazar solicitudes públicas. Aprobar crea cuenta `ACTIVO` + `PRECARGADO`, deriva permisos del eje del ente y emite una invitación de un solo uso.
+- **Solicitudes de Registro:** aprobar crea una cuenta `ACTIVO` + `ENROLADO` con la contraseña definida en la solicitud, derivada del eje del ente, **sin código de invitación**. Solo las cuentas `PRECARGADO` (precargas existentes y altas de `SUPER_ADMIN`) usan código de formalización.
 - El código de invitación se muestra **una sola vez** al administrador y se anexa a `backend/data/invitaciones_formalizacion.csv` (ignorado por Git).
 - Límites: 30/min para el catálogo de entes y 5/min para el envío de solicitudes.
 - Los endpoints administrativos exigen `SUPER_ADMIN` y CSRF.
-- Una solicitud aprobada o un alta directa no equivalen a identidad verificada: deben basarse en la nómina y en canales institucionales; la formalización con foto, cédula, teléfono y dispositivo completa el enrolamiento.
+- Una solicitud aprobada o un alta directa no equivalen a identidad verificada: deben basarse en la nómina y en canales institucionales. Las cuentas públicas aprobadas inician sesión directamente con su contraseña; las `PRECARGADO` completan la formalización con foto y contraseña.
 
 ## 9. Estructura RACI Multi-Usuario por Ente y Carga Definitiva
 

@@ -30,7 +30,7 @@ Responsabilidades:
 ## 2. Flujo de datos principal
 
 1. **Acceso:** login (`POST /api/v1/auth/login`) valida `scrypt`, crea sesión persistida `jti` y emite cookie `sgdo_session` (`HttpOnly`, `SameSite=Strict`; `Secure` según `COOKIE_SECURE`/HTTPS) + CSRF `sgdo_csrf`.
-2. **Formalización:** usuario `PRECARGADO` recibe token temporal `scope=formalization`, verifica invitación HMAC y completa cédula/teléfono/foto/dispositivo; luego inicia sesión normal.
+2. **Formalización (solo cuentas `PRECARGADO`):** usuario `PRECARGADO` recibe token temporal `scope=formalization`, verifica invitación HMAC o usa contraseña provisional y completa cédula/teléfono/foto; luego inicia sesión normal. Las solicitudes públicas aprobadas crean cuentas `ENROLADO` con la contraseña definida en la solicitud y no usan código. El dispositivo es informativo y no bloquea el login.
 3. **Captura por ente:** operador RACI (`OPERADOR_ENTE`) registra borrador en `registros_captura` (semanal) o `registros_captura_periodica` (diaria/mensual directa) según calendario institucional.
 4. **Revisión:** `POST /api/v1/captura/enviar` cambia a `EN_REVISION`; `COORDINADOR_INDICADORES_ENTE` aprueba u observa. El autor no puede revisar su captura.
 5. **Cierre semanal:** `POST /api/v1/cortes/cerrar` exige todas las capturas del corte en `APROBADO` y usa `KpiService` para el snapshot.

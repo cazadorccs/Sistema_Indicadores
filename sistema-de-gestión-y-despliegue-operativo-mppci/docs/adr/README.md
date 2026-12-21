@@ -18,8 +18,8 @@ Cada decisión arquitectónica relevante se registra en un archivo numerado secu
 | [ADR-0002](ADR-0002-retiro-analisis-asistido-ia.md) | Retiro del análisis asistido por IA | Aceptado |
 | [ADR-0003](ADR-0003-flujo-por-etapas-y-tableros-especializados.md) | Flujo por etapas y tableros especializados | Aceptado |
 | [ADR-0004](ADR-0004-jerarquia-vistas-tablero-ministerial.md) | Jerarquía de vistas del tablero ministerial | Aceptado |
-| [ADR-0005](ADR-0005-formalizacion-cuentas-precargadas.md) | Formalización de cuentas precargadas | Aceptado |
-| [ADR-0006](ADR-0006-registro-publico-con-aprobacion.md) | Registro público con aprobación | Aceptado |
+| [ADR-0005](ADR-0005-formalizacion-cuentas-precargadas.md) | Formalización de cuentas precargadas | Aceptado (dispositivo no bloqueante por ADR-0016) |
+| [ADR-0006](ADR-0006-registro-publico-con-aprobacion.md) | Registro público con aprobación | Aceptado (aprobación directa sin invitación por ADR-0016) |
 | [ADR-0007](ADR-0007-plantilla-excel-filtrada-por-ente.md) | Plantilla Excel filtrada por ente | Aceptado |
 | [ADR-0008](ADR-0008-pestanas-eje1-por-checklist.md) | Pestañas Eje 1 por checklist | Aceptado |
 | [ADR-0009](ADR-0009-validacion-real-celdas-excel.md) | Validación real de celdas Excel | Aceptado |
@@ -29,6 +29,7 @@ Cada decisión arquitectónica relevante se registra en un archivo numerado secu
 | [ADR-0013](ADR-0013-periodicidad-diaria-semanal-y-consolidado-mensual.md) | Periodicidad diaria/semanal y consolidado mensual | Aceptado |
 | [ADR-0014](ADR-0014-operacion-http-sin-tls.md) | Operación por HTTP sin TLS para `sgdo.mippci.gob.ve` | Aceptado |
 | [ADR-0015](ADR-0015-alta-administrativa-de-funcionarios.md) | Alta administrativa directa de funcionarios con invitación y contraseña provisional | Aceptado |
+| [ADR-0016](ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md) | Login sin bloqueo por dispositivo y registro público directo sin invitación | Aceptado |
 
 ## Cómo crear un nuevo ADR
 

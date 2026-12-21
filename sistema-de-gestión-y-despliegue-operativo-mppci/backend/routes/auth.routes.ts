@@ -167,25 +167,6 @@ authRouter.post(
       });
     }
 
-    // La vinculación de dispositivo es obligatoria cuando ya existe.
-    if (user.estatus_enrolamiento === 'ENROLADO' && user.bound_device_id) {
-      if (!boundDeviceId || String(boundDeviceId) !== user.bound_device_id) {
-        AuditService.logEvent({
-          eventType: 'LOGIN_DENIED',
-          actorId: user.id,
-          actorRole: user.rol_sistema,
-          entityType: 'usuario',
-          entityId: user.id,
-          result: 'DENIED',
-          details: { reason: 'bound_device_mismatch' }
-        });
-        return res.status(403).json({
-          success: false,
-          error: 'Dispositivo no autorizado. Solicite el re-enrolamiento de su equipo al administrador.'
-        });
-      }
-    }
-
     const requiresFormalization = user.estatus_enrolamiento === 'PRECARGADO';
     const scope = requiresFormalization ? 'formalization' : 'session';
     const ttlSeconds = requiresFormalization ? 15 * 60 : 24 * 60 * 60;
@@ -269,10 +250,10 @@ authRouter.post(
       dependencia
     } = req.body;
 
-    if (!userId || !password || !boundDeviceId) {
+    if (!userId || !password) {
       return res.status(400).json({
         success: false,
-        error: 'Se requiere userId, contraseña y boundDeviceId para formalizar la cuenta.'
+        error: 'Se requiere userId y contraseña para formalizar la cuenta.'
       });
     }
 
@@ -294,8 +275,8 @@ authRouter.post(
       userId,
       password,
       fotoPerfilUrl: fotoPerfilUrl || '',
-      boundDeviceId,
-      boundDeviceNombre: boundDeviceNombre || 'Dispositivo de Acceso Oficial',
+      boundDeviceId: boundDeviceId ? String(boundDeviceId) : null,
+      boundDeviceNombre: boundDeviceNombre ? String(boundDeviceNombre) : undefined,
       cedula,
       telefono,
       cargo,
@@ -494,8 +475,23 @@ authRouter.post(
       email,
       telefono,
       cargo,
-      dependencia
+      dependencia,
+      password
     } = req.body || {};
+
+    if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        message: `La contraseña debe contener al menos ${MIN_PASSWORD_LENGTH} caracteres.`
+      });
+    }
+
+    if (FORBIDDEN_LEGACY_PASSWORDS.has(password)) {
+      return res.status(400).json({
+        success: false,
+        message: 'La contraseña no puede ser una credencial histórica por defecto.'
+      });
+    }
 
     const result = SqliteStore.createRegistrationRequest({
       enteAdscrito: String(enteAdscrito || ''),
@@ -505,7 +501,8 @@ authRouter.post(
       email: String(email || ''),
       telefono: String(telefono || ''),
       cargo: String(cargo || ''),
-      dependencia: dependencia ? String(dependencia) : undefined
+      dependencia: dependencia ? String(dependencia) : undefined,
+      password
     });
 
     AuditService.logEvent({
@@ -807,20 +804,6 @@ authRouter.post(
       return res.status(400).json(result);
     }
 
-    try {
-      appendApprovedInvitation({
-        id: result.user.id,
-        ente: result.user.ente_adscrito,
-        nombre: result.user.nombre,
-        apellido: result.user.apellido,
-        email: result.user.email,
-        code: String(result.inviteCode || ''),
-        expiresAt: String(result.inviteExpiresAt || '')
-      });
-    } catch (error) {
-      console.warn('[Registro] No se pudo anexar la invitación al archivo local:', error);
-    }
-
     AuditService.logEvent({
       eventType: 'REGISTRATION_REQUEST_APPROVED',
       actorId: req.user?.sub,
@@ -835,9 +818,7 @@ authRouter.post(
     return res.json({
       success: true,
       message: result.message,
-      user: toPublicUser(result.user),
-      inviteCode: result.inviteCode,
-      inviteExpiresAt: result.inviteExpiresAt
+      user: toPublicUser(result.user)
     });
   }
 );

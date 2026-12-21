@@ -81,10 +81,10 @@ El sistema usa SQLite local en `backend/data/sgdo_soberano.db` en modo WAL (arch
 4. La vista es siempre de solo lectura.
 
 ### 4.4 Gestión de usuarios
-- Revisar solicitudes de registro pendientes y aprobar/rechazar en Gestión de Usuarios.
-- Entregar código de invitación por canal seguro y de un solo uso.
+- Revisar solicitudes de registro pendientes y aprobar/rechazar en Gestión de Usuarios. Al aprobar, la cuenta queda habilitada con la contraseña definida en la solicitud, sin código de formalización.
+- Entregar código de invitación por canal seguro y de un solo uso solo para cuentas `PRECARGADO` (precargas existentes y altas directas de `SUPER_ADMIN`).
 - Asignar o revocar roles RACI por ente; revocar sesiones activas ante sospecha.
-- Restablecimiento de contraseña solo por procedimiento administrativo (`SUPER_ADMIN` + revocación de sesiones) o bootstrap controlado.
+- El login no bloquea por dispositivo; restablecimiento de contraseña solo por procedimiento administrativo (`SUPER_ADMIN` + revocación de sesiones) o bootstrap controlado.
 
 ## 5. Contingencias
 

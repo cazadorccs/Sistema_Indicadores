@@ -7,17 +7,18 @@
 ## 1. Inicio de sesión
 
 1. Abrir `http://localhost:3000` (o URL institucional).
-2. Ingresar identificación institucional y contraseña.
-3. Si el administrador asignó una contraseña provisional a una cuenta nueva, ingrese con su cédula/correo y esa contraseña; el sistema abrirá directamente la formalización para definir la contraseña definitiva, foto y dispositivo.
-4. Si la cuenta está `PRECARGADO` sin contraseña provisional, el sistema solicita el código de invitación de un solo uso y luego la formalización.
-5. La sesión usa cookie `HttpOnly`; no hay credenciales por defecto.
+2. Ingresar identificación institucional y contraseña. El login no bloquea por dispositivo: puede ingresar desde cualquier equipo o navegador con su contraseña.
+3. Si la cuenta viene de una **solicitud pública aprobada**, ingrese directamente con su cédula/correo y la contraseña que definió al solicitar el registro.
+4. Si el administrador asignó una contraseña provisional a una cuenta `PRECARGADO`, ingrese con su cédula/correo y esa contraseña; el sistema abrirá la formalización para definir la contraseña definitiva y la foto.
+5. Si la cuenta está `PRECARGADO` sin contraseña provisional, el sistema solicita el código de invitación de un solo uso y luego la formalización.
+6. La sesión usa cookie `HttpOnly`; no hay credenciales por defecto.
 
 ## 2. Formación inicial (cuenta precargada)
 
 1. Seleccionar ente y nombre en el selector público.
 2. Ingresar código de invitación vigente.
-3. Completar cédula (`V-`/`E-`), teléfono si falta, foto de perfil y vincular dispositivo.
-4. La cuenta pasa a `ENROLADO` y queda ligada al dispositivo; un dispositivo distinto se rechaza.
+3. Completar cédula (`V-`/`E-`), teléfono si falta, foto de perfil y la nueva contraseña.
+4. La cuenta pasa a `ENROLADO`. El dispositivo no bloquea futuros inicios de sesión; puede ingresar con su contraseña desde cualquier equipo.
 
 ## 3. Captura de indicadores por ente
 
@@ -75,7 +76,7 @@ Estados visibles: `BORRADOR`, `EN_REVISION`, `OBSERVADO`, `CORREGIDO`, `APROBADO
 | “La captura ya fue APROBADA ... No admite modificaciones” | Carga definitiva inmutable | Documentar corrección por procedimiento administrativo/observación futura |
 | “No posee roles RACI ni privilegios de consulta sobre el ente” | Consulta a ente ajeno | Solicitar rol RACI en el ente |
 | “La sesión no es válida / expirada” | Sesión revocada o vencida | Iniciar sesión nuevamente |
-| “Dispositivo no autorizado” | `bound_device_id` distinto | Solicitar re-enrolamiento al administrador |
+| "Dispositivo no autorizado" (código anterior) | Ya no aplica | El dispositivo no bloquea el login; verificar contraseña y estado de la cuenta |
 | “La recuperación automática está temporalmente deshabilitada” | Sin canal OTP seguro | Contactar al administrador institucional |
 
 ## 9. Referencias

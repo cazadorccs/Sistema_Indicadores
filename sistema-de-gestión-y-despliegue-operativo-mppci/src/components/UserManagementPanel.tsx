@@ -315,14 +315,16 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
         return;
       }
 
-      setApprovedInvite({
-        userId: data.user.id,
-        nombre: `${data.user.nombre} ${data.user.apellido}`,
-        ente: data.user.enteAdscrito,
-        code: data.inviteCode,
-        expiresAt: data.inviteExpiresAt
-      });
-      showToast(`Solicitud aprobada. Cuenta ${data.user.id} creada en estado PRECARGADO.`, 'success');
+      if (data.inviteCode) {
+        setApprovedInvite({
+          userId: data.user.id,
+          nombre: `${data.user.nombre} ${data.user.apellido}`,
+          ente: data.user.enteAdscrito,
+          code: data.inviteCode,
+          expiresAt: data.inviteExpiresAt
+        });
+      }
+      showToast(data.message || `Solicitud aprobada. Cuenta ${data.user.id} habilitada para iniciar sesión.`, 'success');
       await loadRegistrationRequests();
     } catch {
       showToast('Error de conexión al aprobar la solicitud.', 'error');
@@ -1414,7 +1416,7 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
                 Solicitudes de Registro
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Altas solicitadas por funcionarios no precargados. Aprobar crea la cuenta en estado PRECARGADO y emite una invitación de un solo uso.
+                Altas solicitadas por funcionarios no precargados. Aprobar crea la cuenta con la contraseña definida en la solicitud y la habilita para iniciar sesión.
               </p>
             </div>
             <button
@@ -1510,7 +1512,7 @@ export const UserManagementPanel: React.FC<UserManagementPanelProps> = ({
                                   onClick={() => handleApproveRegistrationRequest(request.id)}
                                   disabled={isProcessing}
                                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition-colors cursor-pointer disabled:opacity-60"
-                                  title="Aprobar y generar invitación"
+                                  title="Aprobar solicitud y habilitar cuenta"
                                 >
                                   <Check className="w-3.5 h-3.5" />
                                   Aprobar

@@ -11,7 +11,7 @@ El rol `SUPER_ADMIN` gestiona usuarios, asignaciones RACI por ente, solicitudes 
 | Tarea | Procedimiento |
 |---|---|
 | Registrar nuevo funcionario | Gestión de Usuarios → Nuevo Usuario → completar datos, ente, rol y permisos → opcionalmente contraseña provisional (mínimo 10) → Registrar Funcionario → entregar por canal seguro el código de invitación y/o la clave provisional |
-| Aprobar registro público | Gestión de Usuarios → Solicitudes de Registro → Aprobar y entregar código de invitación por canal seguro |
+| Aprobar registro público | Gestión de Usuarios → Solicitudes de Registro → Aprobar y avisar que ya puede iniciar sesión con la contraseña que definió en la solicitud |
 | Asignar operador/coordinador RACI | Gestión de Usuarios → Asignaciones RACI por Ente → seleccionar funcionario, ente y rol → Asignar rol RACI |
 | Revocar rol RACI | Asignaciones RACI por Ente → Revocar |
 | Cambiar contraseña | Directorio → acción de cambio administrativo (revoca sesiones del usuario) |
@@ -27,7 +27,7 @@ El rol `SUPER_ADMIN` gestiona usuarios, asignaciones RACI por ente, solicitudes 
 
 ## 4. Seguridad operativa
 
-- No compartir el código de invitación ni almacenarlo en texto plano fuera del CSV local ignorado por Git.
+- No compartir el código de invitación de cuentas `PRECARGADO` ni almacenarlo en texto plano fuera del CSV local ignorado por Git.
 - No reutilizar contraseñas; el mínimo es 10 caracteres (bootstrap de administrador ≥ 12).
 - Mantener respaldos cifrados antes de cambios administrativos masivos.
 - La recuperación automática está deshabilitada; usar procedimiento administrativo.

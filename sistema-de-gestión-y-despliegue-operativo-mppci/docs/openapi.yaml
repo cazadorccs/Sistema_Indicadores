@@ -57,7 +57,7 @@ paths:
               properties:
                 identifier: { type: string, description: Cédula, correo o ID de usuario }
                 password: { type: string, format: password }
-                boundDeviceId: { type: string }
+                boundDeviceId: { type: string, description: Opcional e informativo; no bloquea el login }
       responses:
         '200':
           description: Sesión iniciada o formalización requerida
@@ -96,11 +96,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [userId, password, boundDeviceId]
+              required: [userId, password]
               properties:
                 userId: { type: string }
                 password: { type: string, format: password }
-                boundDeviceId: { type: string }
+                boundDeviceId: { type: string, description: Opcional; no bloquea ingresos posteriores }
                 boundDeviceNombre: { type: string }
                 fotoPerfilUrl: { type: string }
                 cedula: { type: string, example: V-00000000 }
@@ -155,7 +155,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [enteAdscrito, nombre, apellido, cedula, email, telefono, cargo]
+              required: [enteAdscrito, nombre, apellido, cedula, email, telefono, cargo, password]
               properties:
                 enteAdscrito: { type: string }
                 nombre: { type: string }
@@ -165,6 +165,7 @@ paths:
                 telefono: { type: string }
                 cargo: { type: string }
                 dependencia: { type: string }
+                password: { type: string, format: password, minLength: 10 }
       responses:
         '200': { $ref: '#/components/responses/SuccessResponse' }
         '400': { $ref: '#/components/responses/ErrorResponse' }
@@ -303,7 +304,7 @@ paths:
   /api/v1/admin/registration-requests/approve:
     post:
       tags: [Administración]
-      summary: Aprueba solicitud y emite invitación de un solo uso
+      summary: Aprueba solicitud y habilita cuenta con la contraseña registrada (sin invitación)
       requestBody:
         content:
           application/json:

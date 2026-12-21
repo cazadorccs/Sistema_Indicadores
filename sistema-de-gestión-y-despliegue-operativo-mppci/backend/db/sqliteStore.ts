@@ -1672,7 +1672,7 @@ export class SqliteStore {
     userId: string;
     password: string;
     fotoPerfilUrl: string;
-    boundDeviceId: string;
+    boundDeviceId?: string | null;
     boundDeviceNombre?: string;
     cedula?: string;
     telefono?: string;
@@ -1773,8 +1773,8 @@ export class SqliteStore {
         finalDependencia,
         hash,
         salt,
-        boundDeviceId,
-        boundDeviceNombre || 'Dispositivo Institucional',
+        boundDeviceId || null,
+        boundDeviceNombre || null,
         fotoPerfilUrl,
         now,
         userId
@@ -1783,7 +1783,7 @@ export class SqliteStore {
 
     return {
       success: true,
-      message: `Formalización completada exitosamente. Dispositivo ${boundDeviceId} vinculado.`,
+      message: 'Formalización completada exitosamente.',
       user: this.getUsuarioByIdentifier(userId)
     };
   }
@@ -1922,6 +1922,7 @@ export class SqliteStore {
     telefono: string;
     cargo: string;
     dependencia?: string;
+    password: string;
   }): { success: boolean; message: string; requestId?: string } {
     const ente = getRegistrationEnte(String(params.enteAdscrito || '').trim());
     if (!ente) {
@@ -1934,6 +1935,7 @@ export class SqliteStore {
     const email = String(params.email || '').trim().toLowerCase();
     const telefono = String(params.telefono || '').trim();
     const cedula = normalizeCedula(params.cedula);
+    const password = String(params.password || '');
 
     if (!nombre || !apellido || !cargo) {
       return { success: false, message: 'Complete nombre, apellido y cargo.' };
@@ -1949,6 +1951,10 @@ export class SqliteStore {
 
     if (telefono.replace(/\D/g, '').length < 7) {
       return { success: false, message: 'Ingrese un teléfono de contacto válido.' };
+    }
+
+    if (password.length < 10) {
+      return { success: false, message: 'La contraseña debe contener al menos 10 caracteres.' };
     }
 
     const existingUser = db.prepare(`
@@ -1974,12 +1980,13 @@ export class SqliteStore {
 
     const requestId = this.nextRegistrationRequestId();
     const now = new Date().toISOString();
+    const { hash, salt } = PasswordCryptoService.hashPassword(password);
 
     db.prepare(`
       INSERT INTO solicitudes_registro (
         id, ente_adscrito, nombre, apellido, cedula, email, telefono,
-        cargo, dependencia, estado, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDIENTE', ?, ?)
+        cargo, dependencia, estado, password_hash, password_salt, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDIENTE', ?, ?, ?, ?)
     `).run(
       requestId,
       ente.id,
@@ -1990,6 +1997,8 @@ export class SqliteStore {
       telefono,
       cargo,
       String(params.dependencia || ente.nombre).trim() || ente.nombre,
+      hash,
+      salt,
       now,
       now
     );
@@ -2002,19 +2011,25 @@ export class SqliteStore {
   }
 
   static getRegistrationRequests(estado?: string): any[] {
-    if (estado) {
-      return db.prepare(
-        'SELECT * FROM solicitudes_registro WHERE estado = ? ORDER BY created_at DESC'
-      ).all(estado);
-    }
-    return db.prepare(
-      'SELECT * FROM solicitudes_registro ORDER BY created_at DESC'
-    ).all();
+    const rows = estado
+      ? db.prepare(
+          'SELECT * FROM solicitudes_registro WHERE estado = ? ORDER BY created_at DESC'
+        ).all(estado) as any[]
+      : db.prepare(
+          'SELECT * FROM solicitudes_registro ORDER BY created_at DESC'
+        ).all() as any[];
+
+    return rows.map(row => {
+      const { password_hash, password_salt, ...safe } = row;
+      return safe;
+    });
   }
 
   /**
-   * Aprueba una solicitud: crea la cuenta PRECARGADO y emite una invitación.
-   * El código en claro solo se devuelve en esta respuesta.
+   * Aprueba una solicitud pública: crea una cuenta ENROLADO lista para iniciar
+   * sesión con la contraseña definida al solicitar el registro. No emite código
+   * de formalización; los códigos quedan reservados para cuentas PRECARGADO
+   * (precargas existentes y altas directas de SUPER_ADMIN).
    */
   static approveRegistrationRequest(
     requestId: string,
@@ -2023,8 +2038,6 @@ export class SqliteStore {
     success: boolean;
     message: string;
     user?: any;
-    inviteCode?: string;
-    inviteExpiresAt?: string;
   } {
     const request = db.prepare(
       'SELECT * FROM solicitudes_registro WHERE id = ?'
@@ -2043,6 +2056,13 @@ export class SqliteStore {
       return { success: false, message: 'El ente de la solicitud no está habilitado.' };
     }
 
+    if (!request.password_hash || !request.password_salt) {
+      return {
+        success: false,
+        message: 'La solicitud no registra contraseña. Rechácela y solicite un nuevo registro para poder aprobarla.'
+      };
+    }
+
     const duplicate = db.prepare(`
       SELECT id FROM usuarios_institucionales
       WHERE lower(email) = lower(?) OR lower(cedula) = lower(?)
@@ -2056,9 +2076,6 @@ export class SqliteStore {
     }
 
     const userId = this.nextUserId();
-    const inviteCode = generateFormalizationInviteCode();
-    const inviteHash = hashFormalizationInvite(userId, inviteCode);
-    const inviteExpiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
     const now = new Date().toISOString();
     const avatarPalette = [
       'bg-blue-700 text-white border-blue-500',
@@ -2096,17 +2113,17 @@ export class SqliteStore {
         'ACTIVO',
         'CAPTURA_EDICION',
         JSON.stringify(defaultPermissionsForEnte(ente)),
-        'PRECARGADO',
+        'ENROLADO',
+        request.password_hash,
+        request.password_salt,
         null,
         null,
         null,
-        null,
-        null,
-        null,
+        now,
         null,
         avatarBg,
-        inviteHash,
-        inviteExpiresAt
+        null,
+        null
       );
 
       db.prepare(`
@@ -2121,10 +2138,8 @@ export class SqliteStore {
 
     return {
       success: true,
-      message: `Solicitud aprobada. Cuenta ${userId} creada en estado PRECARGADO.`,
-      user: this.getUsuarioByIdentifier(userId),
-      inviteCode,
-      inviteExpiresAt: new Date(inviteExpiresAt).toISOString()
+      message: `Solicitud aprobada. Cuenta ${userId} creada y habilitada para iniciar sesión con la contraseña registrada.`,
+      user: this.getUsuarioByIdentifier(userId)
     };
   }
 

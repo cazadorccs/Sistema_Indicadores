@@ -20,12 +20,13 @@
 La UI **Gestión de Usuarios y Roles Institucionales** (`UserManagementPanel.tsx`) incluye:
 - **Directorio:** búsqueda/filtros, badges de rol y enrolamiento, acciones de cambio de contraseña y reset a precargado mediante API administrativa.
 - **Nuevo Usuario / Registrar Nuevo Funcionario:** alta administrativa real mediante `POST /api/v1/admin/users` (solo `SUPER_ADMIN` + CSRF). Crea la cuenta en estado `PRECARGADO`, permite elegir ente, rol de sistema, rol RACI, nivel de acceso y permisos por módulo, y opcionalmente asigna una **contraseña provisional** (mínimo 10 caracteres, scrypt). También genera y muestra una sola vez el código de invitación de formalización.
-- **Solicitudes de Registro:** aprobar/rechazar solicitudes públicas. Aprobar crea cuenta `PRECARGADO` y devuelve el código de invitación una sola vez.
+- **Solicitudes de Registro:** aprobar/rechazar solicitudes públicas. El formulario incluye contraseña (mínimo 10 caracteres); al aprobar se crea una cuenta `ENROLADO` habilitada para iniciar sesión, sin código de invitación.
+- **Códigos de formalización:** quedan reservados para cuentas `PRECARGADO` (precargas existentes y altas directas de `SUPER_ADMIN`), que sí generan invitación de un solo uso.
 - **Asignaciones RACI por Ente:** asignar/revocar `OPERADOR_ENTE`, `COORDINADOR_INDICADORES_ENTE`, `AUTORIDAD_ENTE`, `AUDITOR_ENTE`.
 - **Sesiones activas:** listar y revocar sesiones (`/api/v1/admin/sessions/revoke`).
 - **Simulador de Rol:** selector por clic para cambiar la vista de rol en la sesión de UI (corregido para no cerrarse por hover).
 
-> **Flujo de contraseñas tras el alta administrativa:** la cuenta nace `PRECARGADO`. Si el administrador asigna una contraseña provisional, el funcionario inicia sesión con su cédula/correo y esa clave; el sistema le exige formalizar (foto, dispositivo y nueva contraseña) antes de operar. Si no la asigna, el funcionario usa el código de invitación en **“Mi cuenta está precargada”** para definir su propia contraseña. La contraseña manual del directorio (`POST /api/v1/admin/users/set-password`, mínimo 10 caracteres) solo aplica a cuentas ya creadas.
+> **Flujo de contraseñas tras el alta administrativa:** la cuenta nace `PRECARGADO`. Si el administrador asigna una contraseña provisional, el funcionario inicia sesión con su cédula/correo y esa clave; el sistema le exige formalizar (foto y nueva contraseña) antes de operar. Si no la asigna, el funcionario usa el código de invitación en **“Mi cuenta está precargada”** para definir su propia contraseña. La contraseña manual del directorio (`POST /api/v1/admin/users/set-password`, mínimo 10 caracteres) solo aplica a cuentas ya creadas. El login no bloquea por dispositivo.
 
 ## 2.1 Portal documental institucional
 
@@ -39,10 +40,10 @@ En el menú lateral **Herramientas y Módulos de Apoyo**, debajo de **Gestión d
 
 ## 3. Procedimiento de alta y formalización
 
-1. El funcionario envía solicitud pública (`POST /api/v1/auth/register-request`) o el `SUPER_ADMIN` lo registra directamente en **Nuevo Usuario** (`POST /api/v1/admin/users`), que crea la cuenta `PRECARGADO`, la invitación y, si se indica, una contraseña provisional.
-2. `SUPER_ADMIN` revisa en **Solicitudes de Registro** y aprueba, o confirma el alta directa en el directorio.
+1. El funcionario envía solicitud pública (`POST /api/v1/auth/register-request`) con su contraseña, o el `SUPER_ADMIN` lo registra directamente en **Nuevo Usuario** (`POST /api/v1/admin/users`), que crea la cuenta `PRECARGADO`, la invitación y, si se indica, una contraseña provisional.
+2. `SUPER_ADMIN` revisa en **Solicitudes de Registro** y aprueba: la cuenta pública queda `ENROLADO` y puede iniciar sesión con la contraseña definida en la solicitud, sin código. En el alta directa se confirma en el directorio.
 3. Entregar el código de invitación y/o la contraseña provisional por canal seguro (el código se muestra una sola vez y se anexa a `backend/data/invitaciones_formalizacion.csv`, archivo ignorado por Git).
-4. El funcionario inicia sesión con la contraseña provisional o selecciona ente y nombre en el login, verifica el código y completa la formalización (cédula, teléfono, foto, dispositivo y nueva contraseña).
+4. El funcionario de solicitud pública inicia sesión directamente. El de cuenta `PRECARGADO` inicia sesión con la contraseña provisional o selecciona ente y nombre en el login, verifica el código y completa la formalización (cédula, teléfono, foto y nueva contraseña; no requiere vincular dispositivo de forma bloqueante).
 5. Asignar los roles RACI por ente que correspondan.
 
 ## 4. Procedimiento de asignación RACI por ente

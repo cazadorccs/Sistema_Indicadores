@@ -19,7 +19,7 @@
 | `409` al guardar | Captura `EN_REVISION` o `APROBADO`, o corte cerrado | Consultar estado e historial |
 | `503` recuperación | Función deshabilitada por diseño | Procedimiento administrativo |
 | Error de SQLite al arrancar | Archivo bloqueado/corrupto/permisos | Preservar archivo, restaurar respaldo verificado |
-| Dispositivo no autorizado | `bound_device_id` distinto | Re-enrolamiento administrativo |
+| `bound_device_id` distinto | Ya no bloquea: el dispositivo es informativo | Ingresar con contraseña desde cualquier equipo |
 | Enlace o diagrama no carga en documentación | Archivo faltante o ruta relativa | Verificar `docs/INDICE_DOCUMENTACION.md` y ejecutar validación documental |
 
 ## 3. Cadena de auditoría

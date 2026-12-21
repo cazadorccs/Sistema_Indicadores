@@ -37,6 +37,7 @@ Se aplicó el prompt maestro mejorado (ver [INVENTARIO_PROMPTS_CLAVE.md](INVENTA
 | Corpus documental y portal | `docs/`, `docs/index.html`, `docs/openapi.yaml`, `docs/diagrams/` | [INDICE_DOCUMENTACION.md](INDICE_DOCUMENTACION.md) |
 | Operación HTTP sin TLS en `sgdo.mippci.gob.ve` | `backend/config/env.ts`, `backend/utils/cookies.ts`, `backend/app.ts`, `deploy/`, `tests/security/cookie-csrf.test.ts` | [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md), [deploy/README.md](../deploy/README.md) |
 | Alta administrativa real de funcionarios | `POST /api/v1/admin/users`, `SqliteStore.adminCreatePreloadedUser`, `UserManagementPanel.tsx`, `tests/security/admin-user-creation.test.ts` | [ADR-0015](adr/ADR-0015-alta-administrativa-de-funcionarios.md), [09_MANUAL_DE_ADMINISTRACION.md](09_MANUAL_DE_ADMINISTRACION.md) |
+| Login sin bloqueo por dispositivo y registro público directo | `backend/routes/auth.routes.ts`, `backend/db/sqliteStore.ts`, `backend/db/database.ts` (migración `008`), `RegistrationRequestModal.tsx`, `tests/security/login-without-device-binding.test.ts`, `tests/security/registration-requests.test.ts` | [ADR-0016](adr/ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md), [SEGURIDAD_ACCESOS.md](SEGURIDAD_ACCESOS.md) |
 
 ## 4. Evidencia de pruebas ejecutadas
 
@@ -56,6 +57,11 @@ Se aplicó el prompt maestro mejorado (ver [INVENTARIO_PROMPTS_CLAVE.md](INVENTA
 | `npx tsc --noEmit` | Sin errores | 2026-12-21 |
 | `npm test` | 159 pruebas / 30 suites, 0 fallos (100% PASS) | 2026-12-21 |
 | `npm run quality-gate` | Aprobado (incluye alta administrativa de funcionarios) | 2026-12-21 |
+| `npm run build` | Build frontend + `dist/server.cjs` correcto | 2026-12-21 |
+| `npm audit --omit=dev --audit-level=high` | Sin vulnerabilidades altas/críticas; 5 moderadas preexistentes | 2026-12-21 |
+| `npx tsc --noEmit` | Sin errores | 2026-12-21 |
+| `npm test` | 164 pruebas / 31 suites, 0 fallos (100% PASS) | 2026-12-21 |
+| `npm run quality-gate` | Aprobado (login sin dispositivo y registro público directo) | 2026-12-21 |
 | `npm run build` | Build frontend + `dist/server.cjs` correcto | 2026-12-21 |
 | `npm audit --omit=dev --audit-level=high` | Sin vulnerabilidades altas/críticas; 5 moderadas preexistentes | 2026-12-21 |
 
@@ -111,3 +117,12 @@ Se aplicó el prompt maestro mejorado (ver [INVENTARIO_PROMPTS_CLAVE.md](INVENTA
 - **Implementación:** `POST /api/v1/admin/users` (SUPER_ADMIN + CSRF), `SqliteStore.adminCreatePreloadedUser` con validación de ente/rol/permisos, invitación HMAC y contraseña provisional scrypt opcional; modal conectado a la API y campo de contraseña provisional; modal de contraseña manual con mínimo 10 caracteres; auditoría `USER_CREATED_BY_ADMIN`.
 - **Pruebas:** `tests/security/admin-user-creation.test.ts` (creación, invitación, scrypt, duplicados, solicitudes pendientes, validaciones, RBAC/CSRF y auditoría).
 - **Decisión:** [ADR-0015](adr/ADR-0015-alta-administrativa-de-funcionarios.md).
+
+## 11. Entrega operativa: login sin dispositivo y registro público directo (2026-12-21)
+
+- **Problema corregido:** el login devolvía `403 Dispositivo no autorizado` al cambiar de navegador/equipo. Se eliminó la comparación de `bound_device_id` en `backend/routes/auth.routes.ts`; el dispositivo queda como dato informativo y el login solo valida contraseña, estado y sesión.
+- **Códigos de formalización:** reservados a cuentas `PRECARGADO` (precargas existentes y altas de `SUPER_ADMIN`). Se conservan los códigos ya existentes.
+- **Solicitudes públicas:** `RegistrationRequestModal.tsx` solicita contraseña y confirmación (mínimo 10); migración aditiva `008_registration_request_passwords` agrega `password_hash`/`password_salt` a `solicitudes_registro`; al aprobar se crea una cuenta `ENROLADO` con esa contraseña y sin invitación.
+- **Pruebas:** `tests/security/login-without-device-binding.test.ts` y `tests/security/registration-requests.test.ts`.
+- **Skills cargadas:** `archify` y `best-practices` para planificación y revisión de seguridad antes de implementar.
+- **Decisión:** [ADR-0016](adr/ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md).

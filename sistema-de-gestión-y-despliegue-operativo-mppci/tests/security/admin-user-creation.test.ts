@@ -145,7 +145,8 @@ describe('Alta administrativa directa de funcionarios', () => {
       cedula: 'V-44444434',
       email: `alta4@${EMAIL_DOMAIN}`,
       telefono: '+58 412 4444444',
-      cargo: 'Operador'
+      cargo: 'Operador',
+      password: 'ClaveSolicitud2026!'
     });
     assert.strictEqual(pendingRequest.success, true, pendingRequest.message);
 

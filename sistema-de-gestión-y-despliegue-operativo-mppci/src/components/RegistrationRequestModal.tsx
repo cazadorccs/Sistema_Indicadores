@@ -29,7 +29,9 @@ const EMPTY_FORM = {
   cedula: '',
   email: '',
   telefono: '',
-  cargo: ''
+  cargo: '',
+  password: '',
+  confirmPassword: ''
 };
 
 export const RegistrationRequestModal: React.FC<RegistrationRequestModalProps> = ({
@@ -110,6 +112,16 @@ export const RegistrationRequestModal: React.FC<RegistrationRequestModalProps> =
       return;
     }
 
+    if (form.password.length < 10) {
+      setErrorMsg('La contraseña debe contener al menos 10 caracteres.');
+      return;
+    }
+
+    if (form.password !== form.confirmPassword) {
+      setErrorMsg('Las contraseñas no coinciden.');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -125,7 +137,8 @@ export const RegistrationRequestModal: React.FC<RegistrationRequestModalProps> =
           email: form.email.trim(),
           telefono: form.telefono.trim(),
           cargo: form.cargo.trim(),
-          dependencia: selectedEnte?.nombre
+          dependencia: selectedEnte?.nombre,
+          password: form.password
         })
       });
 
@@ -195,7 +208,7 @@ export const RegistrationRequestModal: React.FC<RegistrationRequestModalProps> =
                 </div>
               </div>
               <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl text-slate-400 text-[11px] leading-relaxed">
-                Un administrador revisará sus datos. Si la solicitud es aprobada, recibirá un código de invitación para completar la formalización, cargar su fotografía y definir su contraseña.
+                Un administrador revisará sus datos. Si la solicitud es aprobada, su cuenta quedará habilitada y podrá iniciar sesión con su cédula o correo y la contraseña que definió.
               </div>
               <button
                 type="button"
@@ -330,6 +343,41 @@ export const RegistrationRequestModal: React.FC<RegistrationRequestModalProps> =
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                   required
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="registration-password" className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    Contraseña *
+                  </label>
+                  <input
+                    id="registration-password"
+                    type="password"
+                    minLength={10}
+                    autoComplete="new-password"
+                    value={form.password}
+                    onChange={event => setForm({ ...form, password: event.target.value })}
+                    placeholder="Mínimo 10 caracteres"
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                    required
+                  />
+                </div>
+                <div>
+                  <label htmlFor="registration-confirm-password" className="block text-[11px] font-semibold text-slate-300 mb-1">
+                    Confirmar contraseña *
+                  </label>
+                  <input
+                    id="registration-confirm-password"
+                    type="password"
+                    minLength={10}
+                    autoComplete="new-password"
+                    value={form.confirmPassword}
+                    onChange={event => setForm({ ...form, confirmPassword: event.target.value })}
+                    placeholder="Repita la contraseña"
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                    required
+                  />
+                </div>
               </div>
 
               {selectedEnte && (

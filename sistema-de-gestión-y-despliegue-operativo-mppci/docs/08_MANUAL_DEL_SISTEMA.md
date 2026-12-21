@@ -55,9 +55,9 @@ Referencia sin secretos: `.env.example` y `deploy/env/production.env.example`. D
 
 ## 4. Ciclo de vida de los datos
 
-1. Solicitud pública de registro (`solicitudes_registro`) o alta/precarga administrativa directa (`POST /api/v1/admin/users`).
-2. Aprobación o alta directa crea usuario `PRECARGADO` + invitación HMAC de un solo uso; opcionalmente admite contraseña provisional scrypt.
-3. Formalización: credenciales `scrypt`, foto, cédula/teléfono, `bound_device_id`, cuenta `ENROLADO`.
+1. Solicitud pública de registro con contraseña (`solicitudes_registro`), alta/precarga administrativa directa (`POST /api/v1/admin/users`) o precarga existente.
+2. Aprobar una solicitud pública crea un usuario `ENROLADO` habilitado con la contraseña scrypt definida en la solicitud, sin código. El alta directa/precarga crea usuario `PRECARGADO` + invitación HMAC de un solo uso; opcionalmente admite contraseña provisional scrypt.
+3. Formalización de cuentas `PRECARGADO`: credenciales `scrypt`, foto, cédula/teléfono, cuenta `ENROLADO`; el dispositivo es informativo y no bloquea futuros logins.
 4. Login crea sesión persistida (`sessions`) y emite cookie/token.
 5. Captura y revisión RACI (semanal/diaria/mensual directa) con historial inmutable.
 6. Cierre de corte semanal y consolidado mensual de solo lectura.

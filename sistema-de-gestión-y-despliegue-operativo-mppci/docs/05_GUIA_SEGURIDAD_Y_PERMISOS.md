@@ -36,16 +36,17 @@ Matriz completa: [SEGURIDAD_ACCESOS.md](SEGURIDAD_ACCESOS.md) §2 y §9.
 - Tokens de sesión HMAC-SHA256 con `jti`; sesiones persistidas en tabla `sessions` (revocables, expiración y limpieza).
 - Transporte principal: cookie `sgdo_session` `HttpOnly`, `SameSite=Strict`; `Secure` controlado por `COOKIE_SECURE` (automático por HTTPS en producción si se omite). El despliegue HTTP de `http://sgdo.mippci.gob.ve` usa `COOKIE_SECURE=false` (ver [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md)). Clientes Bearer para automatización/pruebas.
 - CSRF de doble envío: cookie `sgdo_csrf` + header `X-CSRF-Token` obligatorio en mutaciones autenticadas por cookie.
+- El `bound_device_id` es informativo y **no bloquea el login**: un usuario `ENROLADO` puede iniciar sesión con su contraseña desde cualquier equipo o navegador (ver [ADR-0016](adr/ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md)).
 - Bloqueo de cuenta tras 5 intentos fallidos.
 - `POST /auth/logout` revoca la sesión; cambio de contraseña y re-enrolamiento revocan todas las sesiones del usuario.
 - Límite de tasa en login, registro, invitaciones y recuperación (`backend/middleware/rateLimit.ts`).
 
 ## 3. Formalización e invitaciones
 
-- Cuentas `PRECARGADO` sin contraseña; invitación de un solo uso almacenada como HMAC-SHA256 con `SERVER_SECRET`, vencimiento 30 días.
+- Cuentas `PRECARGADO` (precargas existentes y altas directas de `SUPER_ADMIN`) usan invitación de un solo uso almacenada como HMAC-SHA256 con `SERVER_SECRET`, vencimiento 30 días.
 - `POST /auth/preload/verify` emite sesión temporal `scope=formalization` de 15 minutos, inutilizable para operar el sistema.
-- La formalización exige cédula normalizada (`V-`/`E-`), teléfono, foto y `bound_device_id`; rechaza cédulas duplicadas y usuarios ya formalizados.
-- La aprobación de solicitudes públicas de registro (`/admin/registration-requests/approve`) crea cuenta `PRECARGADO` y entrega el código de invitación al administrador una única vez; el CSV local de invitaciones está ignorado por Git y es sensible.
+- La formalización exige cédula normalizada (`V-`/`E-`), teléfono y foto; el `bound_device_id` es opcional y no bloquea ingresos posteriores. Rechaza cédulas duplicadas y usuarios ya formalizados.
+- Las solicitudes públicas aprobadas (`/admin/registration-requests/approve`) crean una cuenta `ENROLADO` habilitada para iniciar sesión con la contraseña definida en la solicitud; **no** generan código de invitación.
 - El alta administrativa directa (`POST /api/v1/admin/users`, solo `SUPER_ADMIN` + CSRF) crea la cuenta `PRECARGADO` con ente, rol, nivel de acceso y permisos validados; genera invitación y admite una contraseña provisional opcional de mínimo 10 caracteres cifrada con scrypt, que debe reemplazarse al formalizar. La acción se audita como `USER_CREATED_BY_ADMIN`.
 
 ## 4. Secretos y datos sensibles
@@ -89,4 +90,4 @@ Matriz completa: [SEGURIDAD_ACCESOS.md](SEGURIDAD_ACCESOS.md) §2 y §9.
 | CSP y recursos externos (fuentes/teselas) | Deuda air-gapped | Ver `13_PLAN_DE_MEJORAS_Y_HOJA_DE_RUTA_TECNICA.md` |
 
 ## 9. Referencias
-- [SEGURIDAD_ACCESOS.md](SEGURIDAD_ACCESOS.md) · [03_ESQUEMA_BASE_DATOS_Y_MODELO.md](03_ESQUEMA_BASE_DATOS_Y_MODELO.md) · [06_MANUAL_OPERACIONES_Y_CHECKLIST.md](06_MANUAL_OPERACIONES_Y_CHECKLIST.md) · [ADR-0012](adr/ADR-0012-estructura-raci-multi-usuario-por-ente.md) · [ADR-0013](adr/ADR-0013-periodicidad-diaria-semanal-y-consolidado-mensual.md) · [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md)
+- [SEGURIDAD_ACCESOS.md](SEGURIDAD_ACCESOS.md) · [03_ESQUEMA_BASE_DATOS_Y_MODELO.md](03_ESQUEMA_BASE_DATOS_Y_MODELO.md) · [06_MANUAL_OPERACIONES_Y_CHECKLIST.md](06_MANUAL_OPERACIONES_Y_CHECKLIST.md) · [ADR-0012](adr/ADR-0012-estructura-raci-multi-usuario-por-ente.md) · [ADR-0013](adr/ADR-0013-periodicidad-diaria-semanal-y-consolidado-mensual.md) · [ADR-0014](adr/ADR-0014-operacion-http-sin-tls.md) · [ADR-0016](adr/ADR-0016-login-sin-dispositivo-y-registro-publico-directo.md)

@@ -755,6 +755,21 @@ export function runMigrations(): void {
     });
   }
 
+  // Fase 8: contraseña definida en la solicitud pública de registro.
+  // Las solicitudes aprobadas crean cuentas ENROLADO sin invitación de formalización.
+  const registrationPasswordsApplied = db.prepare('SELECT version FROM schema_migrations WHERE version = ?')
+    .get('008_registration_request_passwords');
+
+  if (!registrationPasswordsApplied) {
+    withTransaction(() => {
+      addColumnIfMissing('solicitudes_registro', 'password_hash', 'TEXT');
+      addColumnIfMissing('solicitudes_registro', 'password_salt', 'TEXT');
+
+      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)')
+        .run('008_registration_request_passwords', new Date().toISOString());
+    });
+  }
+
   // La asignación heredada es idempotente: también se ejecuta al sembrar usuarios.
   backfillLegacyEnteAssignments();
 }
